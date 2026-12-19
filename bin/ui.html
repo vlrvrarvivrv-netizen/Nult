@@ -32,11 +32,11 @@ aside{border:none;background:linear-gradient(180deg,#171920,#14151a)}
 #box:before{filter:blur(22px)}
 </style>
 <svg style="position:absolute;width:0;height:0"><defs><linearGradient id="grad" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#64cfff"/><stop offset=".55" stop-color="#9facff"/><stop offset="1" stop-color="#c995ff"/></linearGradient></defs></svg>
-<aside><b data-i="n">Nult</b><button id="fresh" data-i="plus">Новый чат</button><button id="search" data-i="search">Поиск по чатам</button><input id="query" hidden placeholder="Найти…" style="background:#20212a;border:1px solid #414456;color:white;border-radius:9px;padding:10px"><small>Недавние чаты</small><div id="recent"></div><button id="glow" data-i="sun">Свечение · вкл</button><footer>Nult Coder 3B<br><small>На этом устройстве · 8K</small></footer></aside>
+<aside><b data-i="n">Nult</b><button id="fresh" data-i="plus">Новый чат</button><button id="search" data-i="search">Поиск по чатам</button><input id="query" hidden placeholder="Найти…" style="background:#20212a;border:1px solid #414456;color:white;border-radius:9px;padding:10px"><small>Недавние чаты</small><div id="recent"></div><button id="glow" data-i="sun">Свечение · вкл</button><footer>Nult Core<br><small>На этом устройстве · 8K</small></footer></aside>
 <main class="empty"><header><button id="fold" data-i="side" title="Боковая панель"></button><span id="status">Подготовка…</span><i></i><button id="retry" hidden>Повторить</button><div id="window"><button id="min" title="Свернуть" data-i="min"></button><button id="max" title="Развернуть или восстановить" data-i="max"></button><button id="quit" title="Закрыть" data-i="quit"></button></div></header>
 <div id="thread"><div class="wrap" id="feed"></div></div>
 <div id="home"><div id="orb" data-i="n"></div><h1>Что сегодня создадим?</h1></div>
-<div id="dock"><div id="box"><textarea placeholder="Напиши Nult или прикрепи код…" id="q" maxlength="6000"></textarea><div class="tools"><button id="file" title="Вставить текстовый файл" data-i="plus"></button><input id="pick" hidden type="file"><span id="count"></span><select id="style" aria-label="Стиль ответа"><option>Обычный</option><option>Кратко</option><option>Подробно</option></select><button id="send" data-i="send" title="Отправить" disabled></button></div></div>
+<div id="dock"><div id="box"><textarea placeholder="Напиши Nult или прикрепи код…" id="q" maxlength="6000"></textarea><div class="tools"><button id="file" title="Вставить текстовый файл" data-i="plus"></button><input id="pick" hidden type="file"><span id="count"></span><label title="Temperature">T <input id="temp" type="range" min="0" max="2" step="0.05" value="0.25" style="width:75px;vertical-align:middle"><output id="tv">0.25</output></label><label title="Top-p">P <input id="top" type="range" min="0.05" max="1" step="0.05" value="0.9" style="width:65px;vertical-align:middle"><output id="pv">0.9</output></label><select id="style" aria-label="Стиль ответа"><option>Обычный</option><option>Кратко</option><option>Подробно</option></select><button id="send" data-i="send" title="Отправить" disabled></button></div></div>
 <div class="links"><button data-i="code" data-text="Напиши код на C++ для ">Написать код</button><button data-i="bug" data-text="Найди ошибку и предложи исправление в этом коде:&#10;">Найти ошибку</button><button data-i="book" data-text="Объясни на простом примере, как работает ">Объяснить тему</button></div>
 <div id="hint">Enter — отправить　 ·　 Shift + Enter — новая строка</div></div></main>
 <script>
@@ -56,6 +56,8 @@ let copy=el(feed,'button','Копировать','copy');copy.onclick=()=>{let t
 function render(){list();$('main').classList.toggle('empty',!cur);feed.replaceChildren();cur?.forEach(message);scrollEnd()}
 function resize(){q.style.height='53px';q.style.height=Math.max(53,q.scrollHeight)+'px';$('#count').textContent=q.value.length>500?q.value.length+' / 6000':''}
 q.oninput=resize
+$('#temp').oninput=()=>$('#tv').value=$('#temp').value
+$('#top').oninput=()=>$('#pv').value=$('#top').value
 $('#fresh').onclick=()=>{if(!busy){cur=null;q.value='';resize();render();q.focus()}}
 $('#fold').onclick=()=>document.body.classList.toggle('fold')
 $('#glow').onclick=e=>{light=!light;document.body.classList.toggle("dark",!light);document.body.style.setProperty('--light',+light);e.currentTarget.innerHTML=icon('sun')+'Свечение · '+(light?'вкл':'выкл')}
@@ -68,7 +70,7 @@ q.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefaul
 $('#retry').onclick=()=>post('retry')
 send.onclick=()=>{if(busy)return post('stop');let t=q.value.trim();if(!t||!ready)return
 $('#hint').textContent='Enter — отправить　 ·　 Shift + Enter — новая строка';$('#hint').classList.remove('err');busy=true;if(!cur)cur=[];else chats.splice(chats.indexOf(cur),1);chats.unshift(cur)
-let h=JSON.stringify(cur.slice(-20));cur.push({role:'user',content:t});q.value='';resize();render();reply=el(feed,'div','','bot');scrollEnd();post('ask',(mode.selectedIndex?mode.value+': ':'')+t,h)}
+let h=JSON.stringify(cur.slice(-20));cur.push({role:'user',content:t});q.value='';resize();render();reply=el(feed,'div','','bot');scrollEnd();post('settings',$('#temp').value,$('#top').value);post('ask',(mode.selectedIndex?mode.value+': ':'')+t,h)}
 bridge.addEventListener('message',e=>{let {type,data}=e.data
 if(type=='history'||type=='legacy'){let a=JSON.parse(data);chats=type=='legacy'?(a.length?[a]:[]):a;render()}
 if(type=='mode'){busy=data.busy;ready=data.ready;$('#status').textContent=data.text;document.body.classList.toggle('ready',ready);$('#retry').hidden=busy||ready;send.disabled=!ready&&!busy;send.innerHTML=icon(busy?'stop':'send');send.title=busy?'Остановить':'Отправить';$('#fresh').disabled=busy}
