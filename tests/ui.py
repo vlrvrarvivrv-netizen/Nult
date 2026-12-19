@@ -3,7 +3,7 @@ import pathlib
 with sync_playwright() as p:
  b=p.chromium.launch(args=['--no-sandbox'])
  t=b.new_page(viewport={'width':1280,'height':760});t.on('pageerror',lambda e:print('error',e))
- t.add_init_script('''window.chrome=window.chrome||{};window.chrome.webview={postMessage(m){window.last=m},addEventListener(k,f){window.receive=(type,data)=>f({data:{type,data}})}}''')
+ t.add_init_script('''window.chrome=window.chrome||{};window.chrome.webview={postMessage(m){(window.sent??=[]).push(m);window.last=m},addEventListener(k,f){window.receive=(type,data)=>f({data:{type,data}})}}''')
  t.goto(pathlib.Path('bin/ui.html').resolve().as_uri())
  t.evaluate("receive('mode',{ready:true,busy:false,text:'Локально'})")
  t.screenshot(path='preview.png')
@@ -15,4 +15,14 @@ with sync_playwright() as p:
  t.evaluate("receive('error','Остановлено');receive('mode',{ready:true,busy:false,text:'Локально'})")
  t.fill('#q','Вопрос');t.press('#q','Enter');t.evaluate("receive('done','Я Nult.');receive('mode',{ready:true,busy:false,text:'Локально'})");assert t.evaluate('last.op')=='save'
  t.click('#fresh');t.click('#recent button');assert t.locator('.bot').last.inner_text()=='Я Nult.'
+ t.click('#fresh')
+ t.select_option('#profile',label='Логика')
+ t.set_input_files('#pick',dict(name="screen.png",mimeType="image/png",buffer=t.screenshot()))
+ t.wait_for_selector('#thumb')
+ t.click('#send')
+ assert t.evaluate("last.image.startsWith('data:image/jpeg;base64,') && sent.at(-2).text==='0.4' && sent.at(-2).history==='0.9'")
+ t.evaluate("receive('done','OK');receive('mode',{ready:true,busy:false,text:'OK'})")
+ assert 'base64' not in t.evaluate('last.text')
+ t.fill('#q','Тест');t.click('#send');assert t.evaluate('last.image')==''
  print('ok')
+
