@@ -15,10 +15,10 @@ using System.Security.Cryptography;
 class Nult:Form {
  const string url="https://huggingface.co/noctrex/Huihui-Qwen3-VL-4B-Instruct-abliterated-GGUF/resolve/main/Huihui-Qwen3-VL-4B-Instruct-abliterated-Q4_K_M.gguf";
  const string hash="9789bbc02e77bf3b9cfe7b54a6b212a1e8904ffc77df61243353a05fcb203167";
- const string prompt="Ты Nult, локальный ИИ-помощник по программированию. Когда спрашивают, кто ты или как тебя зовут, отвечай: «Я Nult». По умолчанию говори по-русски. Специализируйся на коде, алгоритмах, логике и математике. Проверяй граничные случаи, различай факты и предположения. Давай точный рабочий код и объясняй его без лишних нравоучений. Не утверждай, что запускал код или менял файлы. В текущем интерфейсе тебе доступен текст чата.";
+ const string prompt="Ты Nult, локальный ИИ-помощник по программированию. Когда спрашивают, кто ты или как тебя зовут, отвечай: «Я Nult». По умолчанию говори по-русски. Специализируйся на коде, алгоритмах, логике и математике. Проверяй граничные случаи, различай факты и предположения. Давай точный рабочий код и объясняй его без лишних нравоучений. Не утверждай, что запускал код или менял файлы. Анализируй приложенные изображения и ошибки на скриншотах. Если текст неразборчив, скажи об этом. Не выдумывай результаты тестов.";
  string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NultData");
  double temperature=0.25,topP=0.9;
- string model,endpoint,history;
+ string projector,model,endpoint,history;
  Process server;
  HttpClient api=new HttpClient(new HttpClientHandler{UseProxy=false}){Timeout=TimeSpan.FromMinutes(10)};
  JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=16000000};
@@ -51,7 +51,7 @@ class Nult:Form {
 
  Text="Nult";Size=new Size(1270,830);MinimumSize=new Size(800,550);StartPosition=FormStartPosition.CenterScreen;
  BackColor=Color.FromArgb(15,16,21);web.DefaultBackgroundColor=BackColor;
- Directory.CreateDirectory(folder);model=Path.Combine(folder,"nult-core-v2.gguf");history=Path.Combine(folder,"chats-v2.json");
+ Directory.CreateDirectory(folder);model=Path.Combine(folder,"nult-core-v2.gguf");projector=Path.Combine(folder,"nult-vision-f16.gguf");history=Path.Combine(folder,"chats-v2.json");
  Controls.Add(web);web.Dock=DockStyle.Fill;
  FormClosing+=delegate{if(cancel!=null)cancel.Cancel();Kill();};
  Shown+=async delegate{try{
@@ -78,7 +78,7 @@ class Nult:Form {
  case "settings":
  double t,p; if(double.TryParse(m["text"],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out t)&&!double.IsNaN(t))temperature=Math.Max(0,Math.Min(2,t));
  if(double.TryParse(m["history"],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out p)&&!double.IsNaN(p))topP=Math.Max(0.05,Math.Min(1,p));break;
- case "ask":if(ready&&!busy){msgs=json.Deserialize<List<Msg>>(m["history"]);Ask(m["text"]);}break;
+ case "ask":if(ready&&!busy){msgs=json.Deserialize<List<Msg>>(m["history"]);Ask(m["text"],m.ContainsKey("image")?m["image"]:"");}break;
  }
  }catch(Exception ex){Emit("error",ex.Message);}};
  core.NavigateToString(File.ReadAllText(Path.Combine(Application.StartupPath,"ui.html")));
@@ -86,45 +86,54 @@ class Nult:Form {
  }
  void Kill(){try{if(server!=null&&!server.HasExited)server.Kill();}catch{}}
 
- async Task Download(CancellationToken ct){
- string tmp=model+".part";
+ async Task Download(string target,string source,string digest,string label,CancellationToken ct){
+ string tmp=target+".part";
  using(var client=new HttpClient{Timeout=TimeSpan.FromHours(3)})
- using(var r=await client.GetAsync(url,HttpCompletionOption.ResponseHeadersRead,ct)){
+ using(var r=await client.GetAsync(source,HttpCompletionOption.ResponseHeadersRead,ct)){
  r.EnsureSuccessStatusCode();
  using(var stream=await r.Content.ReadAsStreamAsync())
  using(var file=File.Create(tmp)){
  byte[] buf=new byte[262144];int n;long last=-1;
- while((n=await stream.ReadAsync(buf,0,buf.Length,ct))>0){await file.WriteAsync(buf,0,n,ct);long mb=file.Position/1000000;if(mb!=last){last=mb;Status("Загрузка модели   "+mb+" МБ");}}
+ while((n=await stream.ReadAsync(buf,0,buf.Length,ct))>0){await file.WriteAsync(buf,0,n,ct);long mb=file.Position/1000000;if(mb!=last){last=mb;Status(label+"   "+mb+" МБ");}}
  }}
  Status("Проверяю SHA-256…");
- bool valid=await Task.Run(()=>{using(var sha=SHA256.Create())using(var f=File.OpenRead(tmp))return BitConverter.ToString(sha.ComputeHash(f)).Replace("-","").ToLowerInvariant()==hash;});
+ bool valid=await Task.Run(()=>{using(var sha=SHA256.Create())using(var f=File.OpenRead(tmp))return BitConverter.ToString(sha.ComputeHash(f)).Replace("-","").ToLowerInvariant()==digest;});
  if(!valid){File.Delete(tmp);throw new Exception("Ошибка проверки файла модели. Повтори загрузку.");}
- File.Move(tmp,model);
+ ct.ThrowIfCancellationRequested();File.Move(tmp,target);
  }
  async Task Start(bool gpu,CancellationToken ct){
  var listener=new TcpListener(IPAddress.Loopback,0);listener.Start();int port=((IPEndPoint)listener.LocalEndpoint).Port;listener.Stop();
  endpoint="http://127.0.0.1:"+port;
  string key=Guid.NewGuid().ToString("N");api.DefaultRequestHeaders.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",key);
  string dir=Application.StartupPath;
- server=Process.Start(new ProcessStartInfo(Path.Combine(dir,"llama-server.exe"),"-m \""+model+"\" --host 127.0.0.1 --port "+port+" --api-key "+key+" -c 8192 -np 1 -ngl "+(gpu?"99":"0")){WorkingDirectory=dir,UseShellExecute=false,CreateNoWindow=true});
+ server=Process.Start(new ProcessStartInfo(Path.Combine(dir,"llama-server.exe"),"-m \""+model+"\" --mmproj \""+projector+"\" --no-mmproj-offload --alias Nult --host 127.0.0.1 --port "+port+" --api-key "+key+" -c 8192 -np 1 -ngl "+(gpu?"99":"0")){WorkingDirectory=dir,UseShellExecute=false,CreateNoWindow=true});
  for(int i=0;i<180;i++){await Task.Delay(500,ct);if(server.HasExited)throw new Exception("Движок завершился. Код "+server.ExitCode);try{using(var res=await api.GetAsync(endpoint+"/health",ct))if(res.IsSuccessStatusCode)return;}catch(HttpRequestException){}}
  throw new Exception("Истекло время запуска движка.");}
  async void Init(){
  Kill();ready=false;Mode(true,"Подготовка Nult…");var ct=cancel.Token;
- try{if(!File.Exists(model))await Download(ct);ct.ThrowIfCancellationRequested();Status("Запуск модели…");
+ try{if(!File.Exists(model))await Download(model,url,hash,"Nult Core",ct);
+ if(!File.Exists(projector))await Download(projector,"https://huggingface.co/noctrex/Huihui-Qwen3-VL-4B-Instruct-abliterated-GGUF/resolve/main/mmproj-F16.gguf","3aedbce332390ff9c4bac496d76490d8c27e4c86b57bed9039d584853a7bfa78","Nult Vision",ct);
+ ct.ThrowIfCancellationRequested();Status("Запуск модели…");
  bool cpuFallback=false;
  try{await Start(true,ct);}catch{Kill();ct.ThrowIfCancellationRequested();cpuFallback=true;}
  if(cpuFallback){Status("Запуск на процессоре…");await Start(false,ct);}
  ready=true;Mode(false,"Локально");}
  catch(Exception e){Kill();Mode(false,ct.IsCancellationRequested?"Остановлено":e.Message);}}
- async void Ask(string q){
+ async void Ask(string q,string image){
  if(server==null||server.HasExited){ready=false;Emit("error","Перезапусти модель");Mode(false,"Движок остановлен");return;}
  Mode(true,"Nult отвечает…");var ct=cancel.Token;
  var user=new Msg{role="user",content=q};var list=new List<Msg>{user};int len=q.Length;
  for(int i=msgs.Count-2;i>=0;i-=2){len+=msgs[i].content.Length+msgs[i+1].content.Length+40;if(len>8000)break;list.Insert(0,msgs[i+1]);list.Insert(0,msgs[i]);}
  list.Insert(0,new Msg{role="system",content=prompt});string answer="";
  try{
- var data=new StringContent(json.Serialize(new{model="Nult",messages=list,temperature=temperature,top_p=topP,max_tokens=2048,stream=true}),Encoding.UTF8,"application/json");
+ var messages=new List<object>(list);
+ if(!String.IsNullOrEmpty(image)){
+   if(image.Length>4000000 || !image.StartsWith("data:image/jpeg;base64,",StringComparison.Ordinal))throw new Exception("Неверное изображение");
+   messages[messages.Count-1]=new{role="user",content=new object[]{
+      new{type="image_url",image_url=new{url=image}},new{type="text",text=q}
+   }};
+ }
+ var data=new StringContent(json.Serialize(new{model="Nult",messages=messages,temperature=temperature,top_p=topP,max_tokens=2048,stream=true}),Encoding.UTF8,"application/json");
  using(var res=await api.SendAsync(new HttpRequestMessage(HttpMethod.Post,endpoint+"/v1/chat/completions"){Content=data},HttpCompletionOption.ResponseHeadersRead,ct)){
  if(!res.IsSuccessStatusCode)throw new Exception(await res.Content.ReadAsStringAsync());
  using(ct.Register(()=>res.Dispose()))
