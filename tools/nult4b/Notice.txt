@@ -1,0 +1,9 @@
+﻿Built with Qwen
+Qwen is licensed under the Qwen RESEARCH LICENSE AGREEMENT, Copyright (c) Alibaba Cloud. All Rights Reserved.
+https://huggingface.co/bartowski/Qwen2.5-Coder-3B-Instruct-abliterated-GGUF
+https://github.com/ggml-org/llama.cpp/releases/tag/b6500
+
+Nult modifies output_norm.weight of the original GGUF using supervised training on local examples.
+
+See engine/LICENSE-Qwen for the Qwen Research License.
+Python 3.12.10 embedded x64 and NumPy 1.26.4 are supplied under their included licenses.
