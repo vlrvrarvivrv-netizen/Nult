@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/offline.yml']
+    paths: ['.github/workflows/offline.yml', 'glow.nsi', 'pack.py', 'build.ps1']
 permissions:
   contents: write
 jobs:
