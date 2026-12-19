@@ -112,7 +112,9 @@ class Nult:Form {
  async void Init(){
  Kill();ready=false;Mode(true,"Подготовка Nult…");var ct=cancel.Token;
  try{if(!File.Exists(model))await Download(ct);ct.ThrowIfCancellationRequested();Status("Запуск модели…");
- try{await Start(true,ct);}catch{Kill();ct.ThrowIfCancellationRequested();Status("Запуск на процессоре…");await Start(false,ct);}
+ bool cpuFallback=false;
+ try{await Start(true,ct);}catch{Kill();ct.ThrowIfCancellationRequested();cpuFallback=true;}
+ if(cpuFallback){Status("Запуск на процессоре…");await Start(false,ct);}
  ready=true;Mode(false,"Локально");}
  catch(Exception e){Kill();Mode(false,ct.IsCancellationRequested?"Остановлено":e.Message);}}
  async void Ask(string q){
