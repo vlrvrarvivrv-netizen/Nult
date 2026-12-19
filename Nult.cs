@@ -1,0 +1,150 @@
+using System;
+using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Windows.Forms;
+using System.Web.Script.Serialization;
+using System.Security.Cryptography;
+class Nult:Form {
+ const string url="https://huggingface.co/bartowski/Qwen2.5-Coder-3B-Instruct-abliterated-GGUF/resolve/main/Qwen2.5-Coder-3B-Instruct-abliterated-Q4_K_M.gguf";
+ const string hash="d5c108dfbdac44c738e45a84d5624716cfb8522d1410f46a7108167ee4bd0cac";
+ const string prompt="Ты Nult, локальный ИИ-помощник по программированию. Когда спрашивают, кто ты или как тебя зовут, отвечай: «Я Nult». По умолчанию говори по-русски. Давай точный рабочий код и объясняй его. Не утверждай, что запускал код или менял файлы. Тебе доступен только текст чата.";
+ string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NultData");
+ string model,endpoint,history;
+ Process server;
+ HttpClient api=new HttpClient(new HttpClientHandler{UseProxy=false}){Timeout=TimeSpan.FromMinutes(10)};
+ JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=16000000};
+ public class Msg {public string role{get;set;} public string content{get;set;}}
+ List<Msg> msgs=new List<Msg>();
+
+ Microsoft.Web.WebView2.WinForms.WebView2 web=new Microsoft.Web.WebView2.WinForms.WebView2();
+ CancellationTokenSource cancel;
+ bool ready,busy;
+ void Emit(string type,object data){if(!IsDisposed&&web.CoreWebView2!=null)web.CoreWebView2.PostWebMessageAsJson(json.Serialize(new{type,data}));}
+ void Status(string text){Emit("status",text);}
+ void Mode(bool b,string text){busy=b;if(b)cancel=new CancellationTokenSource();Emit("mode",new{busy,ready,text});}
+
+ [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool ReleaseCapture();
+ [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h,int msg,IntPtr w,IntPtr l);
+ void ToggleSize(){WindowState=WindowState==FormWindowState.Maximized?FormWindowState.Normal:FormWindowState.Maximized;}
+ protected override void WndProc(ref Message m){
+ base.WndProc(ref m);
+ if(m.Msg==0x84 && WindowState==FormWindowState.Normal){
+ var p=PointToClient(Cursor.Position);
+ int x=p.X<6?1:p.X>=ClientSize.Width-6?2:0;
+ int y=p.Y<6?1:p.Y>=ClientSize.Height-6?2:0;
+ if(x+y>0)m.Result=(IntPtr)(y==1?12+x:y==2?15+x:9+x);
+ }}
+ Nult(){
+ FormBorderStyle=FormBorderStyle.None;Padding=new Padding(6);
+ MaximizedBounds=Screen.FromControl(this).WorkingArea;
+ Resize+=delegate{Padding=new Padding(WindowState==FormWindowState.Maximized?0:6);};
+ LocationChanged+=delegate{if(WindowState==FormWindowState.Normal){var r=Screen.FromControl(this).WorkingArea;if(r!=MaximizedBounds)MaximizedBounds=r;}};
+
+ Text="Nult";Size=new Size(1270,830);MinimumSize=new Size(800,550);StartPosition=FormStartPosition.CenterScreen;
+ BackColor=Color.FromArgb(15,16,21);web.DefaultBackgroundColor=BackColor;
+ Directory.CreateDirectory(folder);model=Path.Combine(folder,"coder.gguf");history=Path.Combine(folder,"chats-v2.json");
+ Controls.Add(web);web.Dock=DockStyle.Fill;
+ FormClosing+=delegate{if(cancel!=null)cancel.Cancel();Kill();};
+ Shown+=async delegate{try{
+ var env=await Microsoft.Web.WebView2.Core.CoreWebView2Environment.CreateAsync(null,Path.Combine(folder,"view"));
+ await web.EnsureCoreWebView2Async(env);
+ var core=web.CoreWebView2;
+ core.Settings.AreDevToolsEnabled=false;core.Settings.AreDefaultContextMenusEnabled=false;core.Settings.IsZoomControlEnabled=false;
+ core.NewWindowRequested+=(o,e)=>e.Handled=true;
+ core.NavigationStarting+=(o,e)=>{if(!e.Uri.StartsWith("data:text/html")&&e.Uri!="about:blank")e.Cancel=true;};
+ core.WebMessageReceived+=(o,e)=>{try{
+ var m=json.Deserialize<Dictionary<string,string>>(e.WebMessageAsJson);
+ switch(m["op"]){
+ case "min":WindowState=FormWindowState.Minimized;break;
+ case "max":ToggleSize();break;
+ case "quit":BeginInvoke(new Action(Close));break;
+ case "drag":if(WindowState==FormWindowState.Normal){ReleaseCapture();SendMessage(Handle,0xA1,(IntPtr)2,IntPtr.Zero);}break;
+ case "load":
+ if(File.Exists(history))Emit("history",File.ReadAllText(history));
+ else if(File.Exists(Path.Combine(folder,"chat.json")))Emit("legacy",File.ReadAllText(Path.Combine(folder,"chat.json")));
+ if(!busy)Init();break;
+ case "save":File.WriteAllText(history+".tmp",m["text"]);if(File.Exists(history))File.Replace(history+".tmp",history,null);else File.Move(history+".tmp",history);break;
+ case "retry":if(!busy)Init();break;
+ case "stop":if(busy)cancel.Cancel();break;
+ case "ask":if(ready&&!busy){msgs=json.Deserialize<List<Msg>>(m["history"]);Ask(m["text"]);}break;
+ }
+ }catch(Exception ex){Emit("error",ex.Message);}};
+ core.NavigateToString(File.ReadAllText(Path.Combine(Application.StartupPath,"ui.html")));
+ }catch(Exception e){MessageBox.Show("Для Nult требуется Microsoft Edge WebView2. "+e.Message);Close();}};
+ }
+ void Kill(){try{if(server!=null&&!server.HasExited)server.Kill();}catch{}}
+
+ async Task Tune(CancellationToken ct){
+ Status("Применяю веса Nult…");
+ await Task.Run(()=>{
+ const int offset=5956992;
+ var weights=File.ReadAllBytes(Path.Combine(Application.StartupPath,"nult.norm"));
+ if(weights.Length!=8192)throw new Exception("Повреждены веса Nult.");
+ using(var f=File.OpenRead(model)){
+ if(f.Length!=1929903488)throw new Exception("Неверный размер GGUF.");
+ f.Position=offset;byte[] x=new byte[8192];f.Read(x,0,x.Length);
+ if(Convert.ToBase64String(x)==Convert.ToBase64String(weights))return;
+ f.Position=0;using(var sha=SHA256.Create())if(BitConverter.ToString(sha.ComputeHash(f)).Replace("-","").ToLowerInvariant()!=hash && BitConverter.ToString(sha.Hash).Replace("-","").ToLowerInvariant()!="0631f0f6c93b52bc24474604be703188e53d98ac7c825f68d740c6d45b8e536f")throw new Exception("Этот GGUF несовместим с Nult.");
+ }
+ ct.ThrowIfCancellationRequested();
+ string tmp=model+".next";
+ try{File.Copy(model,tmp,true);using(var f=File.OpenWrite(tmp)){f.Position=offset;f.Write(weights,0,weights.Length);f.Flush(true);}
+ ct.ThrowIfCancellationRequested();File.Replace(tmp,model,null);}finally{if(File.Exists(tmp))File.Delete(tmp);}
+ },ct);
+ }
+ async Task Download(CancellationToken ct){
+ string tmp=model+".part";
+ using(var client=new HttpClient{Timeout=TimeSpan.FromHours(3)})
+ using(var r=await client.GetAsync(url,HttpCompletionOption.ResponseHeadersRead,ct)){
+ r.EnsureSuccessStatusCode();
+ using(var stream=await r.Content.ReadAsStreamAsync())
+ using(var file=File.Create(tmp)){
+ byte[] buf=new byte[262144];int n;long last=-1;
+ while((n=await stream.ReadAsync(buf,0,buf.Length,ct))>0){await file.WriteAsync(buf,0,n,ct);long mb=file.Position/1000000;if(mb!=last){last=mb;Status("Загрузка модели   "+mb+" / 1930 МБ");}}
+ }}
+ Status("Проверяю SHA-256…");
+ bool valid=await Task.Run(()=>{using(var sha=SHA256.Create())using(var f=File.OpenRead(tmp))return BitConverter.ToString(sha.ComputeHash(f)).Replace("-","").ToLowerInvariant()==hash;});
+ if(!valid){File.Delete(tmp);throw new Exception("Ошибка проверки файла модели. Повтори загрузку.");}
+ File.Move(tmp,model);
+ }
+ async Task Start(bool gpu,CancellationToken ct){
+ var listener=new TcpListener(IPAddress.Loopback,0);listener.Start();int port=((IPEndPoint)listener.LocalEndpoint).Port;listener.Stop();
+ endpoint="http://127.0.0.1:"+port;
+ string key=Guid.NewGuid().ToString("N");api.DefaultRequestHeaders.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",key);
+ string dir=Application.StartupPath;
+ server=Process.Start(new ProcessStartInfo(Path.Combine(dir,"llama-server.exe"),"-m \""+model+"\" --host 127.0.0.1 --port "+port+" --api-key "+key+" -c 8192 -np 1 -ngl "+(gpu?"99":"0")){WorkingDirectory=dir,UseShellExecute=false,CreateNoWindow=true});
+ for(int i=0;i<180;i++){await Task.Delay(500,ct);if(server.HasExited)throw new Exception("Движок завершился. Код "+server.ExitCode);try{using(var res=await api.GetAsync(endpoint+"/health",ct))if(res.IsSuccessStatusCode)return;}catch(HttpRequestException){}}
+ throw new Exception("Истекло время запуска движка.");}
+ async void Init(){
+ Kill();ready=false;Mode(true,"Подготовка Nult…");var ct=cancel.Token;
+ try{if(!File.Exists(model))await Download(ct);await Tune(ct);ct.ThrowIfCancellationRequested();Status("Запуск модели…");
+ try{await Start(true,ct);}catch{Kill();ct.ThrowIfCancellationRequested();Status("Запуск на процессоре…");await Start(false,ct);}
+ ready=true;Mode(false,"Локально");}
+ catch(Exception e){Kill();Mode(false,ct.IsCancellationRequested?"Остановлено":e.Message);}}
+ async void Ask(string q){
+ if(server==null||server.HasExited){ready=false;Emit("error","Перезапусти модель");Mode(false,"Движок остановлен");return;}
+ Mode(true,"Nult отвечает…");var ct=cancel.Token;
+ var user=new Msg{role="user",content=q};var list=new List<Msg>{user};int len=q.Length;
+ for(int i=msgs.Count-2;i>=0;i-=2){len+=msgs[i].content.Length+msgs[i+1].content.Length+40;if(len>8000)break;list.Insert(0,msgs[i+1]);list.Insert(0,msgs[i]);}
+ list.Insert(0,new Msg{role="system",content=prompt});string answer="";
+ try{
+ var data=new StringContent(json.Serialize(new{model="Nult",messages=list,temperature=0.35,max_tokens=2048,stream=true}),Encoding.UTF8,"application/json");
+ using(var res=await api.SendAsync(new HttpRequestMessage(HttpMethod.Post,endpoint+"/v1/chat/completions"){Content=data},HttpCompletionOption.ResponseHeadersRead,ct)){
+ if(!res.IsSuccessStatusCode)throw new Exception(await res.Content.ReadAsStringAsync());
+ using(ct.Register(()=>res.Dispose()))
+ using(var rd=new StreamReader(await res.Content.ReadAsStreamAsync())){
+ string line;while((line=await rd.ReadLineAsync())!=null){ct.ThrowIfCancellationRequested();if(line=="data: [DONE]")break;if(!line.StartsWith("data: "))continue;
+ var obj=(Dictionary<string,object>)json.DeserializeObject(line.Substring(6));if(!obj.ContainsKey("choices")||((object[])obj["choices"]).Length==0)continue;var choice=(Dictionary<string,object>)((object[])obj["choices"])[0];var delta=(Dictionary<string,object>)choice["delta"];if(delta.ContainsKey("content")){string t=delta["content"] as string;if(t!=null){answer+=t;Emit("token",t);}}}
+ }}
+ if(answer=="")throw new Exception("Пустой ответ.");Emit("done",answer);Mode(false,"Локально");
+ }catch(Exception e){Emit("error",ct.IsCancellationRequested?"Остановлено":e.Message);ready=!server.HasExited;Mode(false,ready?"Локально":"Движок остановлен");}}
+ [STAThread]static void Main(){bool first;using(var m=new Mutex(true,"Local\\NultChatV1",out first)){if(!first){MessageBox.Show("Nult уже запущен.");return;}ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;Application.EnableVisualStyles();Application.Run(new Nult());}}
+}

@@ -1,0 +1,83 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f4f5fc;background:#101115;font:14px "Segoe UI",Arial,sans-serif;display:flex;height:100vh;overflow:hidden;--light:1;--a:#94aaff;--line:#ffffff12}button,textarea,select{color:inherit;font:inherit;border:none;background:none}button,select{cursor:pointer}button{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:11px;transition:.18s}button:hover,.active{background:#ffffff0b;color:white}button:disabled{opacity:.5;cursor:default}svg{height:18px;width:18px;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}aside{width:245px;background:#15161b;border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:6px;flex:none}body.dark #orb svg{filter:none}body.dark #send{box-shadow:none}@media(max-width:920px){aside{width:198px}.links button{font-size:12px;padding:8px 9px;gap:6px}}body.fold aside{display:none}aside b{font-size:22px;letter-spacing:-1px;display:flex;gap:10px;align-items:center;padding:0 9px 22px}aside b svg{width:29px;height:29px;color:var(--a);stroke-width:3}aside button{color:#c4c6d2}#fresh{background:linear-gradient(110deg,#272d44,#222432);border:1px solid #404967;color:#e7ebff;padding:12px}#fresh svg,.links svg{color:var(--a)}#fresh:hover{border-color:var(--a)}small{color:#9699aa;font-size:12px}aside small{margin:21px 12px 7px}#recent{overflow:auto;flex:1}#recent button{width:100%;font-size:13px}#recent span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}aside footer{padding:17px 9px 0;border-top:1px solid var(--line);line-height:1.7}aside footer small{margin:0}
+main{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;isolation:isolate;overflow:hidden}
+header{display:flex;align-items:center;height:69px;padding:0 22px;color:#bbbfd0;gap:10px;flex:none}header span{margin-left:auto;font-size:12px}i{display:inline-block;background:#93a5cc;width:7px;height:7px;border-radius:100%}body.ready i{background:#71e7bb;box-shadow:0 0 10px #42edb196}
+#home{display:none;text-align:center}main.empty{justify-content:center;padding-bottom:4vh}.empty header{position:absolute;inset:0 0 auto}.empty #home{display:block}.empty #thread{display:none}
+#orb{position:relative;width:76px;height:76px;display:grid;place-items:center;margin:auto}#orb svg{width:64px;height:64px;stroke-width:3.1;stroke:url(#grad);filter:drop-shadow(0 0 12px #839eff88)}
+#orb:before{content:"";position:absolute;inset:-230px -440px -340px;z-index:-2;background:radial-gradient(ellipse 48% 58% at 40% 52%,#446dff24,transparent),radial-gradient(ellipse 40% 50% at 66% 54%,#9451f81c,transparent);opacity:var(--light);pointer-events:none}
+h1{font-size:clamp(25px,3vw,36px);letter-spacing:-1.3px;font-weight:600;margin:16px 0 32px}
+#dock,.wrap{width:min(760px,90%);margin:0 auto}
+#box{position:relative;background:linear-gradient(120deg,#20222c,#1d1e25);border:1px solid #3d4050;border-radius:23px;padding:16px 15px 12px;transition:.25s}
+#box:before{content:"";position:absolute;inset:-2px;z-index:-1;border-radius:inherit;background:linear-gradient(115deg,#509eff74,#605dff2a,#b586ff66);filter:blur(18px);opacity:calc(.5 * var(--light))}
+#box:focus-within{border-color:#8099eb}#box:focus-within:before{opacity:var(--light)}
+textarea{resize:none;outline:none;padding:3px 6px;display:block;width:100%;height:53px;max-height:24vh;line-height:1.55;font-size:16px}textarea::placeholder{color:#9599ad}.tools,.links{display:flex;align-items:center;gap:8px}.tools{color:#aeb3c6;font-size:13px}.tools button{padding:9px}#file{border:1px solid #ffffff1a;border-radius:50%}select{margin-left:auto;background:#1d1f27;outline:none;padding:6px}#send{border-radius:50%;background:linear-gradient(135deg,#a3deff,#a09aff);color:#13182c;box-shadow:0 0 19px #7293ff47}#send svg{stroke-width:2.4}
+.links{display:none;margin-top:23px;justify-content:center;flex-wrap:wrap}.empty .links{display:flex}.links button{color:#cbccda;border:1px solid #ffffff17;border-radius:24px;font-size:13px;padding:10px 15px;background:#ffffff03}.links button:hover{background:#ffffff0b}
+#hint{text-align:center;font-size:12px;color:#898c9c;padding:14px 0 17px}.empty #hint{position:absolute;bottom:0;left:0;right:0;pointer-events:none}
+#thread{overflow:auto;flex:1;white-space:pre-wrap;word-break:break-word;font-size:16px;line-height:1.65;padding-bottom:24px}.user{margin:20px 0 24px auto;background:#242633;border-radius:20px 20px 4px 20px;max-width:85%;width:fit-content;padding:12px 18px}.bot{padding:0 6px}.bot:before{content:"Nult";display:block;color:#abbaff;font-weight:600;margin-bottom:8px}.bot pre{background:#090b10;border:1px solid var(--line);border-radius:14px;overflow:auto;padding:15px;font:14px/1.65 Consolas,monospace}.copy{color:#999db2;font-size:12px;padding:6px;margin:5px 0 18px}.err{color:#f3b3b9}#retry{color:var(--a)}[hidden]{display:none!important}::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:#343642;border-radius:6px}
+@media(max-height:630px){#orb{height:51px}h1{margin:14px 0}.links{margin-top:12px}.empty #hint{display:none}}
+
+header{user-select:none;padding:0 12px 0 18px;height:55px;gap:7px;z-index:3}
+#window{display:flex;margin-left:12px;gap:2px}
+#window button{color:#a2a7bb;padding:9px 12px;border-radius:8px}
+#window svg{height:15px;width:15px}
+#window button:hover{background:#ffffff10;color:white}
+#window #quit:hover{background:#b63c57}
+aside{border:none;background:linear-gradient(180deg,#171920,#14151a)}
+#fresh,.links button,#file{border:none}
+#file{background:#ffffff09}
+.links button{background:#ffffff06}
+#box{border:0;box-shadow:inset 0 1px 0 #ffffff13,0 8px 28px #06070c40}
+#box:focus-within{box-shadow:inset 0 1px 0 #aacaff42,0 8px 28px #06070c40}
+#box:before{filter:blur(22px)}
+</style>
+<svg style="position:absolute;width:0;height:0"><defs><linearGradient id="grad" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#64cfff"/><stop offset=".55" stop-color="#9facff"/><stop offset="1" stop-color="#c995ff"/></linearGradient></defs></svg>
+<aside><b data-i="n">Nult</b><button id="fresh" data-i="plus">Новый чат</button><button id="search" data-i="search">Поиск по чатам</button><input id="query" hidden placeholder="Найти…" style="background:#20212a;border:1px solid #414456;color:white;border-radius:9px;padding:10px"><small>Недавние чаты</small><div id="recent"></div><button id="glow" data-i="sun">Свечение · вкл</button><footer>Nult Coder 3B<br><small>На этом устройстве · 8K</small></footer></aside>
+<main class="empty"><header><button id="fold" data-i="side" title="Боковая панель"></button><span id="status">Подготовка…</span><i></i><button id="retry" hidden>Повторить</button><div id="window"><button id="min" title="Свернуть" data-i="min"></button><button id="max" title="Развернуть или восстановить" data-i="max"></button><button id="quit" title="Закрыть" data-i="quit"></button></div></header>
+<div id="thread"><div class="wrap" id="feed"></div></div>
+<div id="home"><div id="orb" data-i="n"></div><h1>Что сегодня создадим?</h1></div>
+<div id="dock"><div id="box"><textarea placeholder="Напиши Nult или прикрепи код…" id="q" maxlength="6000"></textarea><div class="tools"><button id="file" title="Вставить текстовый файл" data-i="plus"></button><input id="pick" hidden type="file"><span id="count"></span><select id="style" aria-label="Стиль ответа"><option>Обычный</option><option>Кратко</option><option>Подробно</option></select><button id="send" data-i="send" title="Отправить" disabled></button></div></div>
+<div class="links"><button data-i="code" data-text="Напиши код на C++ для ">Написать код</button><button data-i="bug" data-text="Найди ошибку и предложи исправление в этом коде:&#10;">Найти ошибку</button><button data-i="book" data-text="Объясни на простом примере, как работает ">Объяснить тему</button></div>
+<div id="hint">Enter — отправить　 ·　 Shift + Enter — новая строка</div></div></main>
+<script>
+const $=s=>document.querySelector(s), bridge=window.chrome.webview,post=(op,text='',history='')=>bridge.postMessage({op,text,history})
+const paths={min:'M4 12h16',max:'M5 5h14v14H5z',quit:'M5 5l14 14M19 5L5 19',n:'M3 19V6Q3 2 6 5L18 19Q21 22 21 18V5M9 19V15M15 5V9',plus:'M5 12h14M12 5v14',side:'M3 4h18v16H3zM9 4v16',search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',sun:'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 1v3M12 20v3M1 12h3M20 12h3M4 4l2 2M18 18l2 2M4 20l2-2M18 6l2-2',send:'M12 20V4M5 11l7-7 7 7',stop:'M6 6h12v12H6z',code:'M7 6l-6 6 6 6M17 6l6 6-6 6M14 3l-4 18',bug:'M7 8h10v7a5 5 0 0 1-10 0zM9 8V6a3 3 0 0 1 6 0v2M3 12h4M17 12h4M3 6l4 3M21 6l-4 3M3 19l4-3M21 19l-4-3',book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14'}
+const icon=k=>'<svg viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>'
+document.querySelectorAll('[data-i]').forEach(b=>b.insertAdjacentHTML('afterbegin',icon(b.dataset.i)))
+let chats=[],cur=null,busy=false,ready=false,reply,light=true
+const q=$('#q'),feed=$('#feed'),thread=$('#thread'),send=$('#send'),mode=$('#style')
+function el(parent,tag,t,cls){let d=document.createElement(tag);d.textContent=t;d.className=cls||'';parent.append(d);return d}
+function scrollEnd(){thread.scrollTop=thread.scrollHeight}
+function list(){let p=$('#recent');p.replaceChildren();for(let c of chats){if(!c.some(m=>m.content.toLowerCase().includes($('#query').value.toLowerCase())))continue
+let b=el(p,'button','',cur===c?'active':'');el(b,'span',c[0].content);b.onclick=()=>{if(!busy){cur=c;render()}}}}
+function message(m){if(m.role=='user')return el(feed,'div',m.content,'user')
+let b=el(feed,'div','','bot');m.content.split('\x60\x60\x60').forEach((s,i)=>{if(i%2)el(b,'pre',s.replace(/^[\w+#.-]*\n/,''));else b.append(document.createTextNode(s))})
+let copy=el(feed,'button','Копировать','copy');copy.onclick=()=>{let t=el(document.body,'textarea',m.content);t.select();copy.textContent=document.execCommand('copy')?'Скопировано':'Выдели текст вручную';t.remove()}}
+function render(){list();$('main').classList.toggle('empty',!cur);feed.replaceChildren();cur?.forEach(message);scrollEnd()}
+function resize(){q.style.height='53px';q.style.height=Math.max(53,q.scrollHeight)+'px';$('#count').textContent=q.value.length>500?q.value.length+' / 6000':''}
+q.oninput=resize
+$('#fresh').onclick=()=>{if(!busy){cur=null;q.value='';resize();render();q.focus()}}
+$('#fold').onclick=()=>document.body.classList.toggle('fold')
+$('#glow').onclick=e=>{light=!light;document.body.classList.toggle("dark",!light);document.body.style.setProperty('--light',+light);e.currentTarget.innerHTML=icon('sun')+'Свечение · '+(light?'вкл':'выкл')}
+$('#search').onclick=()=>{let a=$('#query');a.hidden=!a.hidden;a.value='';a.focus();list()}
+$('#query').oninput=list
+$('#file').onclick=()=>$('#pick').click()
+$('#pick').onchange=async e=>{let f=e.target.files[0];if(!f)return;e.target.value='';if(f.size>24000)return alert('Выбери фрагмент до 6000 символов.');let s=q.value+'\n'+f.name+'\n'+await f.text();if(s.length>6000||s.includes('\0'))return alert('Нужен текст до 6000 символов.');q.value=s;resize();q.focus()}
+document.querySelectorAll('[data-text]').forEach(b=>b.onclick=()=>{q.value=b.dataset.text;resize();q.focus()})
+q.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!busy)send.click()}}
+$('#retry').onclick=()=>post('retry')
+send.onclick=()=>{if(busy)return post('stop');let t=q.value.trim();if(!t||!ready)return
+$('#hint').textContent='Enter — отправить　 ·　 Shift + Enter — новая строка';$('#hint').classList.remove('err');busy=true;if(!cur)cur=[];else chats.splice(chats.indexOf(cur),1);chats.unshift(cur)
+let h=JSON.stringify(cur.slice(-20));cur.push({role:'user',content:t});q.value='';resize();render();reply=el(feed,'div','','bot');scrollEnd();post('ask',(mode.selectedIndex?mode.value+': ':'')+t,h)}
+bridge.addEventListener('message',e=>{let {type,data}=e.data
+if(type=='history'||type=='legacy'){let a=JSON.parse(data);chats=type=='legacy'?(a.length?[a]:[]):a;render()}
+if(type=='mode'){busy=data.busy;ready=data.ready;$('#status').textContent=data.text;document.body.classList.toggle('ready',ready);$('#retry').hidden=busy||ready;send.disabled=!ready&&!busy;send.innerHTML=icon(busy?'stop':'send');send.title=busy?'Остановить':'Отправить';$('#fresh').disabled=busy}
+if(type=='status')$('#status').textContent=data
+if(type=='token'&&reply){let follow=thread.scrollHeight-thread.scrollTop-thread.clientHeight<80;reply.append(document.createTextNode(data));if(follow)scrollEnd()}
+if(type=='done'){cur.push({role:'assistant',content:data});reply=null;post('save',JSON.stringify(chats));render()}
+if(type=='error'){if(reply&&reply.textContent&&data=='Остановлено'){cur.push({role:'assistant',content:reply.textContent});reply=null;post('save',JSON.stringify(chats));render()}if(reply){let m=cur.pop();q.value=m.content;if(!cur.length){chats.shift();cur=null}reply=null;resize();render()}$('#hint').textContent=data.slice(0,200);$('#hint').classList.add('err')}
+})
+for(const id of ['min','max','quit'])$('#'+id).onclick=()=>post(id)
+$('header').onmousedown=e=>{if(e.button===0&&!e.target.closest('button')){if(e.detail===2)post('max');else post('drag')}}
+post('load')
+</script></html>
