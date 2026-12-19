@@ -2,7 +2,11 @@ $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 function Get-NultDependency($url,$file,$hash) {
-    if (!(Test-Path $file)) { Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $file }
+    if (!(Test-Path $file)) {
+        & curl.exe -fL --retry 3 -o "$file.part" $url
+        if ($LASTEXITCODE) {throw "Download failed: $file"}
+        Move-Item "$file.part" $file
+    }
     if ($hash -and (Get-FileHash $file).Hash -ne $hash) { throw "Invalid SHA256: $file" }
     if (!$hash) {
         $sig = Get-AuthenticodeSignature $file
@@ -10,14 +14,15 @@ function Get-NultDependency($url,$file,$hash) {
     }
 }
 $ProgressPreference='SilentlyContinue'
-$release=Invoke-RestMethod 'https://api.github.com/repos/ggml-org/llama.cpp/releases/tags/b13525'
-$asset=$release.assets | Where-Object { $_.name -eq 'llama-b13525-bin-win-vulkan-x64.zip' } | Select-Object -First 1
-if (!$asset -or $asset.digest -notmatch '^sha256:[a-f0-9]{64}$') {throw 'Missing Vulkan x64 release or digest'}
-$archive=$asset.name
-Get-NultDependency $asset.browser_download_url $archive ($asset.digest.Substring(7))
+$release=@{tag_name='b13525'}
+$archive='llama-b13525-bin-win-vulkan-x64.zip'
+Get-NultDependency "https://github.com/ggml-org/llama.cpp/releases/download/b13525/$archive" $archive 9329b384c20ee3f1ca38d7e7fef63ea0da37105cc6bbf2539d62e9001e9b4750
+New-Item -ItemType Directory -Force payload | Out-Null
+Get-NultDependency 'https://huggingface.co/noctrex/Huihui-Qwen3-VL-4B-Instruct-abliterated-GGUF/resolve/main/Huihui-Qwen3-VL-4B-Instruct-abliterated-Q4_K_M.gguf' payload\nult-core-v2.gguf 9789bbc02e77bf3b9cfe7b54a6b212a1e8904ffc77df61243353a05fcb203167
+Get-NultDependency 'https://huggingface.co/noctrex/Huihui-Qwen3-VL-4B-Instruct-abliterated-GGUF/resolve/main/mmproj-F16.gguf' payload\nult-vision-f16.gguf 3aedbce332390ff9c4bac496d76490d8c27e4c86b57bed9039d584853a7bfa78
 Get-NultDependency 'https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.2903.40/microsoft.web.webview2.1.0.2903.40.nupkg' web.zip ef128016dd1e51c59178c827ed5b8aa3322c57afa8675d930f8109505542ad74
-Get-NultDependency 'https://aka.ms/vs/17/release/vc_redist.x64.exe' vc.exe ''
-Get-NultDependency 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' edge.exe ''
+Get-NultDependency 'https://aka.ms/vs/17/release/vc_redist.x64.exe' payload\vc.exe ''
+Get-NultDependency 'https://go.microsoft.com/fwlink/p/?LinkId=2124701' payload\edge.exe ''
 $dir=Join-Path $PSScriptRoot $release.tag_name
 Expand-Archive $archive -DestinationPath $dir -Force
 $engine=Get-ChildItem $dir -Filter llama-server.exe -Recurse | Select-Object -First 1
@@ -31,3 +36,6 @@ if ($LASTEXITCODE) {throw 'C# compilation failed'}
 $nsis = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'NSIS\makensis.exe'
 & $nsis /INPUTCHARSET UTF8 glow.nsi
 if ($LASTEXITCODE) {throw 'NSIS compilation failed'}
+
+& python pack.py $csc
+if ($LASTEXITCODE) {throw 'Offline packaging failed'}

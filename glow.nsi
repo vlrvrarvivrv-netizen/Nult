@@ -3,12 +3,12 @@ Unicode true
 !include "x64.nsh"
 !define MUI_ICON "nult.ico"
 Name "Nult"
-OutFile "Nult-Core-2.0-Setup.exe"
+OutFile "Nult-Inner.exe"
 InstallDir "$LOCALAPPDATA\Programs\Nult"
 RequestExecutionLevel user
-SetCompressor zlib
+SetCompress off
 !define MUI_WELCOMEPAGE_TITLE "Установка Nult"
-!define MUI_WELCOMEPAGE_TEXT "Локальный чат для Windows x64 с моделью Nult Core 4B и Vision. Для личных исследований.$\r$\n$\r$\nЗакройте Nult перед обновлением. Если модели ещё нет, Nult скачает её (около 3,34 ГБ). Для первого запуска оставьте 4,2 ГБ свободного места. При отсутствии WebView2 мастер загрузит его с сайта Microsoft. При необходимости откроется установщик Microsoft Visual C++."
+!define MUI_WELCOMEPAGE_TEXT "Локальный чат для Windows x64 с моделью Nult Core 4B и Vision. Для личных исследований.$\r$\n$\r$\nЗакройте Nult перед обновлением. В комплект входят веса, модуль Vision, WebView2 и Visual C++."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "bin/Notice.txt"
 !insertmacro MUI_PAGE_INSTFILES
@@ -23,20 +23,30 @@ MessageBox MB_OK "Требуется Windows x64."
 Abort
 ${EndIf}
 SetOutPath "$INSTDIR"
-File /x nult.norm "bin/*"
+File /x "nult.norm" /x "LICENSE-Qwen" "bin/*"
 SetRegView 64
 IfFileExists "$WINDIR\Sysnative\msvcp140_codecvt_ids.dll" 0 installvc
 IfFileExists "$WINDIR\Sysnative\vcruntime140_1.dll" donevc
 installvc:
 InitPluginsDir
-File /oname=$PLUGINSDIR\vc.exe vc.exe
+File /oname=$PLUGINSDIR\vc.exe payload/vc.exe
 ExecWait '"$PLUGINSDIR\vc.exe" /install /passive /norestart' $0
+IfErrors failed
+StrCmp $0 0 donevc
+StrCmp $0 3010 donevc
+StrCmp $0 1638 donevc failed
 donevc:
 IfFileExists "$PROGRAMFILES32\Microsoft\EdgeWebView\Application\*.*" webdone
 IfFileExists "$LOCALAPPDATA\Microsoft\EdgeWebView\Application\*.*" webdone
 InitPluginsDir
-File /oname=$PLUGINSDIR\edge.exe edge.exe
+File /oname=$PLUGINSDIR\edge.exe payload/edge.exe
 ExecWait '"$PLUGINSDIR\edge.exe" /silent /install' $0
+IfErrors failed
+StrCmp $0 0 webdone
+failed:
+MessageBox MB_OK "Ошибка установки компонентов Windows ($0)."
+SetErrorLevel 1
+Abort
 webdone:
 SetOutPath "$LOCALAPPDATA\NultData"
 

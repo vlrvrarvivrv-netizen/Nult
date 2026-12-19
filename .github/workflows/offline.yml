@@ -1,0 +1,56 @@
+name: Nult offline Windows release
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/offline.yml']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile and verify offline installer
+        shell: powershell
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+          .\build.ps1
+      - name: Split for GitHub Releases
+        shell: python
+        run: |
+          from pathlib import Path
+          import hashlib
+          exe=Path("Nult-Core-2.0-Offline.exe")
+          assert 1900000000 < exe.stat().st_size < 3800000000
+          with exe.open("rb") as f:
+              for name in ["Nult.001","Nult.002"]:
+                  with open(name,"wb") as part:
+                      for _ in range(190):
+                          chunk=f.read(10000000)
+                          if not chunk:break
+                          part.write(chunk)
+              assert not f.read(1)
+          with exe.open("rb") as f:
+              digest=hashlib.file_digest(f,"sha256").hexdigest()
+          Path("Join.cmd").write_text("""@echo off
+          cd /d "%~dp0"
+          if exist Nult-Core-2.0-Offline.exe exit /b 1
+          copy /b Nult.001+Nult.002 Nult-Core-2.0-Offline.exe
+          if errorlevel 1 exit /b 1
+          powershell.exe -NoProfile -Command "if ((Get-FileHash './Nult-Core-2.0-Offline.exe').Hash -ne 'HASH') {exit 1}"
+          if errorlevel 1 (echo Invalid file. Do not run.) else (echo Verified. Run Nult-Core-2.0-Offline.exe)
+          pause
+          """.replace("HASH",digest))
+          Path("SHA256.txt").write_text(digest+"  "+exe.name)
+      - name: Publish verified files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v2.0.0-offline Nult.001 Nult.002 Join.cmd SHA256.txt --target "$env:GITHUB_SHA" --title "Nult Core 2.0 Offline x64" --notes "Скачайте Nult.001, Nult.002 и Join.cmd в одну папку. Запустите Join.cmd и после проверки откройте EXE. Установщик не подписан. Требуется Windows x64 с .NET Framework 4.8." --prerelease
