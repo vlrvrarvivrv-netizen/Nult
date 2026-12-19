@@ -1,0 +1,9 @@
+python/
+engine/
+upload/
+progress/
+*.gguf
+*.part
+runtime.zip
+__pycache__/
+pause.flag
