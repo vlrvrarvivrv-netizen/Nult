@@ -13,9 +13,9 @@ using System.Windows.Forms;
 using System.Web.Script.Serialization;
 using System.Security.Cryptography;
 class Nult:Form {
- const string url="https://huggingface.co/bartowski/Qwen2.5-Coder-3B-Instruct-abliterated-GGUF/resolve/main/Qwen2.5-Coder-3B-Instruct-abliterated-Q4_K_M.gguf";
- const string hash="d5c108dfbdac44c738e45a84d5624716cfb8522d1410f46a7108167ee4bd0cac";
- const string prompt="Ты Nult, локальный ИИ-помощник по программированию. Когда спрашивают, кто ты или как тебя зовут, отвечай: «Я Nult». По умолчанию говори по-русски. Специализируйся на коде, алгоритмах, логике и математике. Проверяй граничные случаи, различай факты и предположения. Давай точный рабочий код и объясняй его без лишних нравоучений. Не утверждай, что запускал код или менял файлы. Тебе доступен только текст чата.";
+ const string url="https://huggingface.co/noctrex/Huihui-Qwen3-VL-4B-Instruct-abliterated-GGUF/resolve/main/Huihui-Qwen3-VL-4B-Instruct-abliterated-Q4_K_M.gguf";
+ const string hash="9789bbc02e77bf3b9cfe7b54a6b212a1e8904ffc77df61243353a05fcb203167";
+ const string prompt="Ты Nult, локальный ИИ-помощник по программированию. Когда спрашивают, кто ты или как тебя зовут, отвечай: «Я Nult». По умолчанию говори по-русски. Специализируйся на коде, алгоритмах, логике и математике. Проверяй граничные случаи, различай факты и предположения. Давай точный рабочий код и объясняй его без лишних нравоучений. Не утверждай, что запускал код или менял файлы. В текущем интерфейсе тебе доступен текст чата.";
  string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NultData");
  double temperature=0.25,topP=0.9;
  string model,endpoint,history;
@@ -51,7 +51,7 @@ class Nult:Form {
 
  Text="Nult";Size=new Size(1270,830);MinimumSize=new Size(800,550);StartPosition=FormStartPosition.CenterScreen;
  BackColor=Color.FromArgb(15,16,21);web.DefaultBackgroundColor=BackColor;
- Directory.CreateDirectory(folder);model=Path.Combine(folder,"coder.gguf");history=Path.Combine(folder,"chats-v2.json");
+ Directory.CreateDirectory(folder);model=Path.Combine(folder,"nult-core-v2.gguf");history=Path.Combine(folder,"chats-v2.json");
  Controls.Add(web);web.Dock=DockStyle.Fill;
  FormClosing+=delegate{if(cancel!=null)cancel.Cancel();Kill();};
  Shown+=async delegate{try{
@@ -86,24 +86,6 @@ class Nult:Form {
  }
  void Kill(){try{if(server!=null&&!server.HasExited)server.Kill();}catch{}}
 
- async Task Tune(CancellationToken ct){
- Status("Применяю веса Nult…");
- await Task.Run(()=>{
- const int offset=5956992;
- var weights=File.ReadAllBytes(Path.Combine(Application.StartupPath,"nult.norm"));
- if(weights.Length!=8192)throw new Exception("Повреждены веса Nult.");
- using(var f=File.OpenRead(model)){
- if(f.Length!=1929903488)throw new Exception("Неверный размер GGUF.");
- f.Position=offset;byte[] x=new byte[8192];f.Read(x,0,x.Length);
- if(Convert.ToBase64String(x)==Convert.ToBase64String(weights))return;
- f.Position=0;using(var sha=SHA256.Create())if(BitConverter.ToString(sha.ComputeHash(f)).Replace("-","").ToLowerInvariant()!=hash && BitConverter.ToString(sha.Hash).Replace("-","").ToLowerInvariant()!="0631f0f6c93b52bc24474604be703188e53d98ac7c825f68d740c6d45b8e536f")throw new Exception("Этот GGUF несовместим с Nult.");
- }
- ct.ThrowIfCancellationRequested();
- string tmp=model+".next";
- try{File.Copy(model,tmp,true);using(var f=File.OpenWrite(tmp)){f.Position=offset;f.Write(weights,0,weights.Length);f.Flush(true);}
- ct.ThrowIfCancellationRequested();File.Replace(tmp,model,null);}finally{if(File.Exists(tmp))File.Delete(tmp);}
- },ct);
- }
  async Task Download(CancellationToken ct){
  string tmp=model+".part";
  using(var client=new HttpClient{Timeout=TimeSpan.FromHours(3)})
@@ -112,7 +94,7 @@ class Nult:Form {
  using(var stream=await r.Content.ReadAsStreamAsync())
  using(var file=File.Create(tmp)){
  byte[] buf=new byte[262144];int n;long last=-1;
- while((n=await stream.ReadAsync(buf,0,buf.Length,ct))>0){await file.WriteAsync(buf,0,n,ct);long mb=file.Position/1000000;if(mb!=last){last=mb;Status("Загрузка модели   "+mb+" / 1930 МБ");}}
+ while((n=await stream.ReadAsync(buf,0,buf.Length,ct))>0){await file.WriteAsync(buf,0,n,ct);long mb=file.Position/1000000;if(mb!=last){last=mb;Status("Загрузка модели   "+mb+" МБ");}}
  }}
  Status("Проверяю SHA-256…");
  bool valid=await Task.Run(()=>{using(var sha=SHA256.Create())using(var f=File.OpenRead(tmp))return BitConverter.ToString(sha.ComputeHash(f)).Replace("-","").ToLowerInvariant()==hash;});
@@ -129,7 +111,7 @@ class Nult:Form {
  throw new Exception("Истекло время запуска движка.");}
  async void Init(){
  Kill();ready=false;Mode(true,"Подготовка Nult…");var ct=cancel.Token;
- try{if(!File.Exists(model))await Download(ct);await Tune(ct);ct.ThrowIfCancellationRequested();Status("Запуск модели…");
+ try{if(!File.Exists(model))await Download(ct);ct.ThrowIfCancellationRequested();Status("Запуск модели…");
  try{await Start(true,ct);}catch{Kill();ct.ThrowIfCancellationRequested();Status("Запуск на процессоре…");await Start(false,ct);}
  ready=true;Mode(false,"Локально");}
  catch(Exception e){Kill();Mode(false,ct.IsCancellationRequested?"Остановлено":e.Message);}}
