@@ -3,12 +3,12 @@ Unicode true
 !include "x64.nsh"
 !define MUI_ICON "nult.ico"
 Name "Nult"
-OutFile "Nult-Glow-Setup.exe"
+OutFile "Nult-Glow-1.2-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\Nult"
 RequestExecutionLevel user
 SetCompressor zlib
 !define MUI_WELCOMEPAGE_TITLE "Установка Nult"
-!define MUI_WELCOMEPAGE_TEXT "Локальный чат для Windows x64 с моделью Qwen2.5-Coder 3B Abliterated. Для личных исследований.$\r$\n$\r$\nЗакройте Nult перед обновлением. Если модели ещё нет, Nult скачает её (1,93 ГБ). Для первого запуска оставьте 4,2 ГБ свободного места. При отсутствии WebView2 мастер загрузит его с сайта Microsoft. При необходимости откроется установщик Microsoft Visual C++."
+!define MUI_WELCOMEPAGE_TEXT "Локальный чат для Windows x64 с моделью Nult Coder 3B. Для личных исследований.$\r$\n$\r$\nЗакройте Nult перед обновлением. Если модели ещё нет, Nult скачает её (1,93 ГБ). Для первого запуска оставьте 4,2 ГБ свободного места. При отсутствии WebView2 мастер загрузит его с сайта Microsoft. При необходимости откроется установщик Microsoft Visual C++."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "bin/LICENSE-Qwen"
 !insertmacro MUI_PAGE_INSTFILES
