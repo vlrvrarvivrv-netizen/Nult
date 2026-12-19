@@ -15,8 +15,9 @@ using System.Security.Cryptography;
 class Nult:Form {
  const string url="https://huggingface.co/bartowski/Qwen2.5-Coder-3B-Instruct-abliterated-GGUF/resolve/main/Qwen2.5-Coder-3B-Instruct-abliterated-Q4_K_M.gguf";
  const string hash="d5c108dfbdac44c738e45a84d5624716cfb8522d1410f46a7108167ee4bd0cac";
- const string prompt="Ты Nult, локальный ИИ-помощник по программированию. Когда спрашивают, кто ты или как тебя зовут, отвечай: «Я Nult». По умолчанию говори по-русски. Давай точный рабочий код и объясняй его. Не утверждай, что запускал код или менял файлы. Тебе доступен только текст чата.";
+ const string prompt="Ты Nult, локальный ИИ-помощник по программированию. Когда спрашивают, кто ты или как тебя зовут, отвечай: «Я Nult». По умолчанию говори по-русски. Специализируйся на коде, алгоритмах, логике и математике. Проверяй граничные случаи, различай факты и предположения. Давай точный рабочий код и объясняй его без лишних нравоучений. Не утверждай, что запускал код или менял файлы. Тебе доступен только текст чата.";
  string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NultData");
+ double temperature=0.25,topP=0.9;
  string model,endpoint,history;
  Process server;
  HttpClient api=new HttpClient(new HttpClientHandler{UseProxy=false}){Timeout=TimeSpan.FromMinutes(10)};
@@ -74,6 +75,9 @@ class Nult:Form {
  case "save":File.WriteAllText(history+".tmp",m["text"]);if(File.Exists(history))File.Replace(history+".tmp",history,null);else File.Move(history+".tmp",history);break;
  case "retry":if(!busy)Init();break;
  case "stop":if(busy)cancel.Cancel();break;
+ case "settings":
+ double t,p; if(double.TryParse(m["text"],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out t)&&!double.IsNaN(t))temperature=Math.Max(0,Math.Min(2,t));
+ if(double.TryParse(m["history"],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out p)&&!double.IsNaN(p))topP=Math.Max(0.05,Math.Min(1,p));break;
  case "ask":if(ready&&!busy){msgs=json.Deserialize<List<Msg>>(m["history"]);Ask(m["text"]);}break;
  }
  }catch(Exception ex){Emit("error",ex.Message);}};
@@ -136,7 +140,7 @@ class Nult:Form {
  for(int i=msgs.Count-2;i>=0;i-=2){len+=msgs[i].content.Length+msgs[i+1].content.Length+40;if(len>8000)break;list.Insert(0,msgs[i+1]);list.Insert(0,msgs[i]);}
  list.Insert(0,new Msg{role="system",content=prompt});string answer="";
  try{
- var data=new StringContent(json.Serialize(new{model="Nult",messages=list,temperature=0.35,max_tokens=2048,stream=true}),Encoding.UTF8,"application/json");
+ var data=new StringContent(json.Serialize(new{model="Nult",messages=list,temperature=temperature,top_p=topP,max_tokens=2048,stream=true}),Encoding.UTF8,"application/json");
  using(var res=await api.SendAsync(new HttpRequestMessage(HttpMethod.Post,endpoint+"/v1/chat/completions"){Content=data},HttpCompletionOption.ResponseHeadersRead,ct)){
  if(!res.IsSuccessStatusCode)throw new Exception(await res.Content.ReadAsStringAsync());
  using(ct.Register(()=>res.Dispose()))
