@@ -6,7 +6,8 @@ Name "Nult"
 OutFile "Nult-Inner.exe"
 InstallDir "$LOCALAPPDATA\Programs\Nult"
 RequestExecutionLevel user
-SetCompress off
+SetCompressor /SOLID lzma
+SetCompressorDictSize 32
 !define MUI_WELCOMEPAGE_TITLE "Установка Nult"
 !define MUI_WELCOMEPAGE_TEXT "Локальный чат для Windows x64 с моделью Nult Core 4B и поддержкой Vision.$\r$\n$\r$\nЗакройте Nult перед обновлением. В компактной сборке Vision загружается отдельно."
 !insertmacro MUI_PAGE_WELCOME

@@ -33,7 +33,7 @@ jobs:
       - run: python tests/pack_invalid.py
       - run: python bench/test_measure.py
       - run: node tests/history.js
-      - name: Compile and validate the single-file installer
+      - name: Compress runtime and verify single-file installer
         shell: powershell
         run: |
           if (!(Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y --no-progress }

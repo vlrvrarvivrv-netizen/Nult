@@ -28,7 +28,7 @@ with out.open('rb') as f:
    sha.update(b);left-=len(b)
   if sha.hexdigest()!=h:raise ValueError('SHA-256 mismatch: '+str(p))
  if f.read(1):raise ValueError('Unexpected trailing data')
-if compact and out.stat().st_size>=2**31:raise ValueError('GitHub asset size exceeded')
+if compact and out.stat().st_size>=2**31:raise ValueError('GitHub asset size exceeded: '+str(out.stat().st_size))
 sha=digest(out)
 out.with_suffix('.sha256').write_text(sha+'  '+out.name+'\n',encoding='ascii')
 print(out.stat().st_size,sha)
