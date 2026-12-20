@@ -8,7 +8,7 @@ header{display:flex;align-items:center;height:69px;padding:0 22px;color:#bbbfd0;
 #orb:before{content:"";position:absolute;inset:-230px -440px -340px;z-index:-2;background:radial-gradient(ellipse 48% 58% at 40% 52%,#446dff24,transparent),radial-gradient(ellipse 40% 50% at 66% 54%,#9451f81c,transparent);opacity:var(--light);pointer-events:none}
 h1{font-size:clamp(25px,3vw,36px);letter-spacing:-1.3px;font-weight:600;margin:16px 0 32px}
 #dock,.wrap{width:min(760px,90%);margin:0 auto}
-#box{position:relative;background:linear-gradient(120deg,#20222c,#1d1e25);border:1px solid #3d4050;border-radius:23px;padding:16px 15px 12px;transition:.25s}
+#box{position:relative;background:linear-gradient(120deg,#20222c,#1d1e25);border:1px solid #3d4050;border-radius:23px;padding:16px 15px 12px;transition:.18s}
 #box:before{content:"";position:absolute;inset:-2px;z-index:-1;border-radius:inherit;background:linear-gradient(115deg,#509eff74,#605dff2a,#b586ff66);filter:blur(18px);opacity:calc(.5 * var(--light))}
 #box:focus-within{border-color:#8099eb}#box:focus-within:before{opacity:var(--light)}
 textarea{resize:none;outline:none;padding:3px 6px;display:block;width:100%;height:53px;max-height:24vh;line-height:1.55;font-size:16px}textarea::placeholder{color:#9599ad}.tools,.links{display:flex;align-items:center;gap:8px}.tools{color:#aeb3c6;font-size:13px}.tools button{padding:9px}#file{border:1px solid #ffffff1a;border-radius:50%}select{margin-left:auto;background:#1d1f27;outline:none;padding:6px}#send{border-radius:50%;background:linear-gradient(135deg,#a3deff,#a09aff);color:#13182c;box-shadow:0 0 19px #7293ff47}#send svg{stroke-width:2.4}
@@ -45,7 +45,7 @@ const $=s=>document.querySelector(s), bridge=window.chrome.webview,post=(op,text
 const paths={min:'M4 12h16',max:'M5 5h14v14H5z',quit:'M5 5l14 14M19 5L5 19',n:'M3 19V6Q3 2 6 5L18 19Q21 22 21 18V5M9 19V15M15 5V9',plus:'M5 12h14M12 5v14',side:'M3 4h18v16H3zM9 4v16',search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',sun:'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 1v3M12 20v3M1 12h3M20 12h3M4 4l2 2M18 18l2 2M4 20l2-2M18 6l2-2',send:'M12 20V4M5 11l7-7 7 7',stop:'M6 6h12v12H6z',code:'M7 6l-6 6 6 6M17 6l6 6-6 6M14 3l-4 18',bug:'M7 8h10v7a5 5 0 0 1-10 0zM9 8V6a3 3 0 0 1 6 0v2M3 12h4M17 12h4M3 6l4 3M21 6l-4 3M3 19l4-3M21 19l-4-3',book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14'}
 const icon=k=>'<svg viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>'
 document.querySelectorAll('[data-i]').forEach(b=>b.insertAdjacentHTML('afterbegin',icon(b.dataset.i)))
-let chats=[],cur=null,busy=false,ready=false,reply,light=true
+let historyLocked=false,chats=[],cur=null,busy=false,ready=false,reply,light=true
 const q=$('#q'),feed=$('#feed'),thread=$('#thread'),send=$('#send'),mode=$('#style')
 function el(parent,tag,t,cls){let d=document.createElement(tag);d.textContent=t;d.className=cls||'';parent.append(d);return d}
 function scrollEnd(){thread.scrollTop=thread.scrollHeight}
@@ -90,11 +90,28 @@ $('#pick').onchange=async e=>{let f=e.target.files[0];if(!f)return;e.target.valu
 document.querySelectorAll('[data-text]').forEach(b=>b.onclick=()=>{q.value=b.dataset.text;resize();q.focus()})
 q.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!busy)send.click()}}
 $('#retry').onclick=()=>post('retry')
-send.onclick=()=>{if(busy)return post('stop');let t=q.value.trim()||(picture?'Опиши изображение':'');if(!t||!ready)return
+send.onclick=()=>{if(historyLocked)return;if(busy)return post('stop');let t=q.value.trim()||(picture?'Опиши изображение':'');if(!t||!ready)return
 $('#hint').textContent='Enter — отправить　 ·　 Shift + Enter — новая строка';$('#hint').classList.remove('err');busy=true;generation++;if(!cur)cur=[];else chats.splice(chats.indexOf(cur),1);chats.unshift(cur)
 let h=JSON.stringify(cur.slice(-20));cur.push({role:'user',content:t});q.value='';resize();render();reply=el(feed,'div','','bot');scrollEnd();post('settings',$('#temp').value,$('#top').value);post('ask',(['Дай решение с проверкой граничных случаев. ','Проверь условия и обоснуй вывод. ',''][profile.selectedIndex])+(mode.selectedIndex?mode.value+': ':'')+t,h)}
 bridge.addEventListener('message',e=>{let {type,data}=e.data
-if(type=='history'||type=='legacy'){let a=JSON.parse(data);chats=type=='legacy'?(a.length?[a]:[]):a;render()}
+if(type=='history'||type=='legacy'){
+ try{
+  const a=JSON.parse(data)
+  if(!Array.isArray(a))throw Error()
+  const next=type=='legacy'?(a.length?[a]:[]):a
+  if(!next.every(c=>Array.isArray(c)&&c.length>0&&c.length%2===0&&
+    c.every((m,i)=>m&&typeof m.content==='string'&&m.role===(i%2?'assistant':'user'))))throw Error()
+  chats=next
+  render()
+ }catch{
+  historyLocked=true
+  send.disabled=true
+  $('#status').textContent='История повреждена. Запись заблокирована.'
+  $('#status').title='Проверь файлы чатов в %LOCALAPPDATA%\\NultData и перезапусти Nult.'
+  $('#status').classList.add('err')
+ }
+}
+if(historyLocked)return
 if(type=='mode'){busy=data.busy;ready=data.ready;$('#status').textContent=data.text;document.body.classList.toggle('ready',ready);$('#retry').hidden=busy||ready;send.disabled=!ready&&!busy;send.innerHTML=icon(busy?'stop':'send');send.title=busy?'Остановить':'Отправить';$('#fresh').disabled=busy}
 if(type=='status')$('#status').textContent=data
 if(type=='token'&&reply){let follow=thread.scrollHeight-thread.scrollTop-thread.clientHeight<80;reply.append(document.createTextNode(data));if(follow)scrollEnd()}

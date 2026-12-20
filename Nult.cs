@@ -69,10 +69,12 @@ class Nult:Form {
  case "quit":BeginInvoke(new Action(Close));break;
  case "drag":if(WindowState==FormWindowState.Normal){ReleaseCapture();SendMessage(Handle,0xA1,(IntPtr)2,IntPtr.Zero);}break;
  case "load":
- if(File.Exists(history))Emit("history",File.ReadAllText(history));
+ try{if(File.Exists(history))Emit("history",File.ReadAllText(history));
  else if(File.Exists(Path.Combine(folder,"chat.json")))Emit("legacy",File.ReadAllText(Path.Combine(folder,"chat.json")));
+ }catch(IOException){Emit("history","");break;}
+ catch(UnauthorizedAccessException){Emit("history","");break;}
  if(!busy)Init();break;
- case "save":File.WriteAllText(history+".tmp",m["text"]);if(File.Exists(history))File.Replace(history+".tmp",history,null);else File.Move(history+".tmp",history);break;
+ case "save":ChatStorage.Save(history,m["text"]);break;
  case "retry":if(!busy)Init();break;
  case "stop":if(busy)cancel.Cancel();break;
  case "settings":
@@ -121,11 +123,11 @@ class Nult:Form {
  catch(Exception e){Kill();Mode(false,ct.IsCancellationRequested?"Остановлено":e.Message);}}
  async void Ask(string q,string image){
  if(server==null||server.HasExited){ready=false;Emit("error","Перезапусти модель");Mode(false,"Движок остановлен");return;}
- Mode(true,"Nult отвечает…");var ct=cancel.Token;
+ Mode(true,String.IsNullOrEmpty(image)?"Nult отвечает…":"Nult анализирует изображение…");var ct=cancel.Token;
+ try{
  var user=new Msg{role="user",content=q};var list=new List<Msg>{user};int len=q.Length;
  for(int i=msgs.Count-2;i>=0;i-=2){len+=msgs[i].content.Length+msgs[i+1].content.Length+40;if(len>8000)break;list.Insert(0,msgs[i+1]);list.Insert(0,msgs[i]);}
  list.Insert(0,new Msg{role="system",content=prompt});string answer="";
- try{
  var messages=new List<object>(list);
  if(!String.IsNullOrEmpty(image)){
    if(image.Length>4000000 || !image.StartsWith("data:image/jpeg;base64,",StringComparison.Ordinal))throw new Exception("Неверное изображение");
@@ -138,8 +140,10 @@ class Nult:Form {
  if(!res.IsSuccessStatusCode)throw new Exception(await res.Content.ReadAsStringAsync());
  using(ct.Register(()=>res.Dispose()))
  using(var rd=new StreamReader(await res.Content.ReadAsStreamAsync())){
- string line;while((line=await rd.ReadLineAsync())!=null){ct.ThrowIfCancellationRequested();if(line=="data: [DONE]")break;if(!line.StartsWith("data: "))continue;
+ bool complete=false;string line;while((line=await rd.ReadLineAsync())!=null){ct.ThrowIfCancellationRequested();if(line.TrimEnd()=="data: [DONE]"){complete=true;break;}if(!line.StartsWith("data: "))continue;
  var obj=(Dictionary<string,object>)json.DeserializeObject(line.Substring(6));if(!obj.ContainsKey("choices")||((object[])obj["choices"]).Length==0)continue;var choice=(Dictionary<string,object>)((object[])obj["choices"])[0];var delta=(Dictionary<string,object>)choice["delta"];if(delta.ContainsKey("content")){string t=delta["content"] as string;if(t!=null){answer+=t;Emit("token",t);}}}
+ ct.ThrowIfCancellationRequested();
+ if(!complete)throw new EndOfStreamException("Связь прервалась. Отправь запрос ещё раз.");
  }}
  if(answer=="")throw new Exception("Пустой ответ.");Emit("done",answer);Mode(false,"Локально");
  }catch(Exception e){Emit("error",ct.IsCancellationRequested?"Остановлено":e.Message);ready=!server.HasExited;Mode(false,ready?"Локально":"Движок остановлен");}}
