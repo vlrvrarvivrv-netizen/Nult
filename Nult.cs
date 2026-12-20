@@ -33,7 +33,7 @@ partial class Nult:Form {
  bool ready,busy;
  void Emit(string type,object data){if(!IsDisposed&&web.CoreWebView2!=null)web.CoreWebView2.PostWebMessageAsJson(json.Serialize(new{type,data}));}
  void Status(string text){Emit("status",text);}
- void Mode(bool b,string text){busy=b;if(b)cancel=new CancellationTokenSource();Emit("mode",new{busy,ready,text});}
+ void Mode(bool b,string text){busy=b;if(b){if(cancel!=null)cancel.Dispose();cancel=new CancellationTokenSource();}Emit("mode",new{busy,ready,text});}
 
  [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool ReleaseCapture();
  [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h,int msg,IntPtr w,IntPtr l);
@@ -55,6 +55,12 @@ partial class Nult:Form {
  Text="Nult";Size=new Size(1270,830);MinimumSize=new Size(800,550);StartPosition=FormStartPosition.CenterScreen;
  BackColor=Color.FromArgb(15,16,21);web.DefaultBackgroundColor=BackColor;
  Directory.CreateDirectory(folder);model=Path.Combine(folder,"nult-core-v2.gguf");projector=Path.Combine(folder,"nult-vision-f16.gguf");history=Path.Combine(folder,"chats-v2.json");
+ if(!File.Exists(model)&&File.Exists(ModelPath("IQ3_XS"))){quant="IQ3_XS";model=ModelPath(quant);}
+ try{
+    var last=File.ReadAllText(Path.Combine(folder,"model-21.txt")).Trim();
+    if(hashes.ContainsKey(last)&&File.Exists(ModelPath(last))){quant=last;model=ModelPath(last);}
+ }catch(IOException){}catch(UnauthorizedAccessException){}
+ vision=!coder&&File.Exists(projector);
  Controls.Add(web);web.Dock=DockStyle.Fill;
  FormClosing+=delegate{if(cancel!=null)cancel.Cancel();Kill();};
  Shown+=async delegate{try{
@@ -71,19 +77,20 @@ partial class Nult:Form {
  case "max":ToggleSize();break;
  case "quit":BeginInvoke(new Action(Close));break;
  case "drag":if(WindowState==FormWindowState.Normal){ReleaseCapture();SendMessage(Handle,0xA1,(IntPtr)2,IntPtr.Zero);}break;
+ case "speed":if(ready&&!busy)Speed();break;
  case "configure":if(!busy)Configure(m);break;
  case "load":
  try{profiles=Profile.Read(Path.Combine(Application.StartupPath,"profiles.json"));}
  catch(Exception){Status("Проверь profiles.json и перезапусти Nult.");break;}
  selected=profiles["code"];
- Emit("profiles",profiles);Emit("hardware",Hardware.Read());
+ Emit("profiles",profiles);Emit("hardware",Hardware.Read());if(!File.Exists(Path.Combine(folder,"model-21.txt")))Emit("welcome",true);
  try{if(File.Exists(history))Emit("history",File.ReadAllText(history));
  else if(File.Exists(Path.Combine(folder,"chat.json")))Emit("legacy",File.ReadAllText(Path.Combine(folder,"chat.json")));
  }catch(IOException){Emit("history","");break;}
  catch(UnauthorizedAccessException){Emit("history","");break;}
  if(!busy)Init();break;
  case "save":ChatStorage.Save(history,m["text"]);break;
- case "retry":if(!busy)Init();break;
+ case "retry":if(!busy){restarting=false;Init();}break;
  case "stop":if(busy)cancel.Cancel();break;
  case "settings":
  selected=profiles[m["profile"]];

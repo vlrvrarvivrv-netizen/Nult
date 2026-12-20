@@ -46,6 +46,10 @@ body.day{--ink:#18203a;--surface:white;--accent:#334bb1;background:#f7f8fd;color
 .day .bot pre{color:#f4f5fc}.day textarea::placeholder{color:#53607a}.day button:hover{background:#c5d0ed}.day .err{color:#98233c}
 @media(max-height:490px){#home,.empty #home,.empty .links{display:none}.empty header{position:static}main.empty{justify-content:flex-start}#thread{min-height:60px}}
 @media(max-width:650px){aside{width:165px;padding:8px}.links{gap:3px}#window button{padding:6px}header{padding:4px}.empty .links,#hint{display:none}#dock{width:96%}#box{padding:8px}}
+#hint.err,.empty #hint.err{display:block;position:static;color:#ffb6bd;white-space:normal;overflow-wrap:anywhere}.day #hint.err{color:#9a2035}
+#panel summary{margin:8px 0}#panel label{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}#apply{width:100%;justify-content:center}
+#rate{font-size:13px}#spec{overflow-wrap:anywhere}
+@media(max-width:540px){body:not(.fold) aside{position:absolute;inset:0 auto 0 0;width:180px;z-index:5}body:not(.fold) main{margin-left:180px}#window{margin:0}header{flex-wrap:wrap;height:auto}#dock{max-height:65vh;overflow:auto}}
 </style>
 <svg style="position:absolute;width:0;height:0"><defs><linearGradient id="grad" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#64cfff"/><stop offset=".55" stop-color="#9facff"/><stop offset="1" stop-color="#c995ff"/></linearGradient></defs></svg>
 <aside><b data-i="n">Nult</b><button id="fresh" data-i="plus">Новый чат</button><button id="search" data-i="search">Поиск по чатам</button><input id="query" hidden placeholder="Найти…" style="background:#20212a;border:1px solid #414456;color:white;border-radius:9px;padding:10px"><small>Недавние чаты</small><div id="recent"></div><select id="profile" aria-label="Режим"><option>Код</option><option>Логика</option><option>Диалог</option></select><button id="options" data-i="side">Настройки</button><button id="glow" data-i="sun">Свечение · вкл</button><footer id="spec">Nult Core 4B · Vision<br><small>На этом устройстве · 8K</small></footer></aside>
@@ -57,20 +61,25 @@ body.day{--ink:#18203a;--surface:white;--accent:#334bb1;background:#f7f8fd;color
 <div id="hint">Enter — отправить　 ·　 Shift + Enter — новая строка</div></div></main>
 <dialog id="panel">
 <button id="closePanel" style="float:right">Закрыть</button>
-<h2>Настройки Nult</h2>
+<h2>Nult · 2.1</h2><p id="welcome" hidden>Текстовый чат готов к работе после запуска модели. Для кода попробуй Coder 7B, для скриншотов выбери 4B и включи Vision. Загрузка дополнительных файлов требует подтверждения.</p>
 <p id="hardware">Определяем память…</p>
 <div class="row"><button id="autoPick">Подобрать автоматически</button><span id="suggest"></span></div>
-<p>Выбор действует до закрытия приложения. Увеличение контекста требует больше памяти.</p>
-<div class="row"><label>Веса 4B <select id="quant"><option>Q4_K_M</option><option>Q5_K_M</option><option>Q6_K</option><option>Q8_0</option></select></label>
+<p>Модель запоминается. Остальные настройки действуют до закрытия приложения. Увеличение контекста требует больше памяти.</p>
+<div class="row"><label>Модель <select id="quant"><option>IQ3_XS</option><option>Q4_K_M</option><option>Q5_K_M</option><option>Q6_K</option><option>Q8_0</option><option value="Coder-7B">Coder 7B · Q5_K_M</option><option value="Coder-14B">Coder 14B · Q4_K_M</option></select></label>
 <label>Контекст <select id="ctx"><option>8192</option><option>16384</option><option>24576</option></select></label></div>
-<div class="row"><label><input type="checkbox" id="visionGpu"> Vision на GPU</label><label><input type="checkbox" id="flash"> Flash Attention</label></div>
+<div class="row"><label><input type="checkbox" id="projector"> Vision · 4B</label><label><input type="checkbox" id="visionGpu"> Vision на GPU</label><label><input type="checkbox" id="flash"> Flash Attention</label></div>
+<details><summary>Экспериментальное ускорение</summary>
+<p><label><input type="checkbox" id="kv8"> KV-кэш Q8 · включает Flash Attention</label></p>
+<label><input type="checkbox" id="draft"> Coder Draft 0.5B · 531 МБ</label>
+<p>Проверяй качество и скорость на своём ПК. При ошибке запуска движок повторит попытку без ускорения.</p></details>
+<div class="row"><button id="speed" disabled>Тест скорости</button><span id="rate"></span></div>
 <button id="apply">Применить и перезапустить движок</button>
 <hr>
 <h3>Ответы</h3>
 <div class="row"><label>Стиль генерации <select id="preset"><option>Баланс</option><option>Точно</option><option>Креативно</option></select></label>
 <button id="theme">Сменить тему</button></div>
 <details><summary>Расширенные параметры</summary>
-<div class="row"><label title="Разнообразие ответа">T <input id="temp" type="range" min="0" max="2" step="0.05" value="0.3" style="width:75px;vertical-align:middle"><output id="tv">0.3</output></label><label title="Доля вероятности для выбора токенов">P <input id="top" type="range" min="0.05" max="1" step="0.05" value="0.8" style="width:65px;vertical-align:middle"><output id="pv">0.8</output></label></div>
+<div class="row"><label title="Разнообразие ответа">T <input id="temp" type="range" min="0" max="2" step="0.05" value="0.25" style="width:75px;vertical-align:middle"><output id="tv">0.25</output></label><label title="Доля вероятности для выбора токенов">P <input id="top" type="range" min="0.05" max="1" step="0.05" value="0.8" style="width:65px;vertical-align:middle"><output id="pv">0.8</output></label></div>
 <label title="Ограничивает число вариантов следующего токена">Top-K <input id="k" type="range" min="20" max="40" value="20"><output id="kv">20</output></label>
 <p><label title="Повторно использовать совпадающее начало запроса"><input type="checkbox" id="cache" checked> Кэшировать начало запроса</label></p>
 <label title="Повторная генерация увеличит время ответа"><input type="checkbox" id="review"> Второй проход проверки кода</label>
@@ -94,7 +103,7 @@ const profile=$('#profile')
 let profiles,hardware={},firstMs=null,branch=null
 const selectedKey=()=>['code','logic','dialog'][profile.selectedIndex]||'code'
 function syncPreset(){
- const p=profiles?.[selectedKey()]||{temperature:[.3,.45,.8][profile.selectedIndex]??.3,top_p:.8,top_k:20}
+ const p=profiles?.[selectedKey()]||{temperature:[.25,.45,.8][profile.selectedIndex]??.3,top_p:.8,top_k:20}
  const preset=$('#preset').selectedIndex||0
  $('#temp').value=String([p.temperature,.2,.9][preset])
  $('#top').value=String(preset===2?.95:p.top_p)
@@ -111,16 +120,29 @@ function suggest(ram,vram){
  return {size:high?14:mid?8:4,ctx:ram>=15000&&vram>=8000?16384:8192,
          quant:vram>=11000?'Q8_0':vram>=8000?'Q6_K':'Q4_K_M'}
 }
+$('#speed').onclick=()=>{if(ready&&!busy){$('#rate').textContent='Идёт замер…';post('speed')}}
+function adjustModel(){
+ const coder=String($('#quant').value).startsWith('Coder')
+ $('#projector').disabled=coder
+ $('#visionGpu').disabled=coder||!$('#projector').checked
+ $('#draft').disabled=!coder
+}
+$('#quant').onchange=$('#projector').onchange=adjustModel
 $('#autoPick').onclick=()=>{
  const r=suggest(hardware.ram,hardware.vram)
- $('#suggest').textContent='Оценка: до '+r.size+'B. В каталоге — 4B.'
- $('#quant').value=r.quant;$('#ctx').value=String(r.ctx)
+ if(selectedKey()==='code'&&!$('#projector').checked&&hardware.ram>=15000&&hardware.vram>=8000){
+   r.quant=r.size===14?'Coder-14B':'Coder-7B'
+   r.ctx=8192
+ }
+ $('#suggest').textContent='Предложение: '+r.quant+' · '+r.ctx+' токенов'
+ $('#quant').value=r.quant;$('#ctx').value=String(r.ctx);adjustModel()
 }
 $('#apply').onclick=()=>{
  if(busy)return
  $('#panel').close()
  bridge.postMessage({op:'configure',text:$('#quant').value,history:$('#ctx').value,
-    flash:$('#flash').checked?'1':'0',vision:$('#visionGpu').checked?'1':'0'})
+    draft:$('#draft').checked?'1':'0',kv:$('#kv8').checked?'1':'0',
+    projector:$('#projector').checked?'1':'0',flash:$('#flash').checked?'1':'0',vision:$('#visionGpu').checked?'1':'0'})
 }
 function settings(){
  bridge.postMessage({op:'settings',text:$('#temp').value,history:$('#top').value,profile:selectedKey(),
@@ -244,14 +266,17 @@ if(type==='hardware'){
  const gb=x=>x?(x/1024).toFixed(1)+' ГБ':'нет данных'
  $('#hardware').textContent='ОЗУ '+gb(data.ram)+' · Видеопамять '+gb(data.vram)
 }
+if(type==='welcome'){$('#welcome').hidden=false;$('#panel').showModal()}
+if(type==='speed')$('#rate').textContent=data
 if(type==='active'){
- $('#spec').textContent='Nult 4B · '+data.quant+' · '+(data.context/1024)+'K · '+(data.cpu?'CPU':'Vulkan')
+ $('#projector').checked=data.vision;$('#draft').checked=data.draft;$('#kv8').checked=data.kv
+ $('#spec').textContent=(data.coder?'Nult · ':'Nult 4B · ')+data.quant+' · '+(data.context/1024)+'K · '+(data.cpu?'CPU':'GPU запрошен')+(data.vision?' · Vision':'')
  $('#quant').value=data.quant;$('#ctx').value=String(data.context)
- $('#visionGpu').checked=data.gpuVision;$('#flash').checked=data.flash
+ $('#visionGpu').checked=data.gpuVision;$('#flash').checked=data.flash;adjustModel()
 }
 if(type==='ttft')firstMs=data
-if(type=='mode'){busy=data.busy;ready=data.ready;$('#apply').disabled=busy;$('#status').textContent=data.text;document.body.classList.toggle('ready',ready);$('#retry').hidden=busy||ready;send.disabled=!ready&&!busy;send.innerHTML=icon(busy?'stop':'send');send.title=busy?'Остановить':'Отправить';$('#fresh').disabled=busy}
-if(type=='status')$('#status').textContent=data
+if(type=='mode'){busy=data.busy;ready=data.ready;$('#apply').disabled=busy;$('#speed').disabled=busy||!ready;$('#status').textContent=data.text;document.body.classList.toggle('ready',ready);$('#retry').hidden=busy||ready;send.disabled=!ready&&!busy;send.innerHTML=icon(busy?'stop':'send');send.title=busy?'Остановить':'Отправить';$('#fresh').disabled=busy}
+if(type=='status'){$('#status').textContent=data;if($('#panel').open)$('#rate').textContent=data}
 if(type=='token'&&reply){let follow=thread.scrollHeight-thread.scrollTop-thread.clientHeight<80;reply.append(document.createTextNode(data));if(follow)scrollEnd()}
 if(type=='done'){if(firstMs!==null)$('#hint').textContent='Первый текст за '+firstMs+' мс';detach();cur.push({role:'assistant',content:data});reply=null;post('save',JSON.stringify(chats));render()}
 if(type=='error'){if(reply&&reply.textContent&&data=='Остановлено'){detach();cur.push({role:'assistant',content:reply.textContent});reply=null;post('save',JSON.stringify(chats));render()}if(reply){let m=cur.pop();q.value=m.content;if(!cur.length){chats.shift();cur=null}reply=null;resize();render()}$('#hint').textContent=data.slice(0,200);$('#hint').classList.add('err')}

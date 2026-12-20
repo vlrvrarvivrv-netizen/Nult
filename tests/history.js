@@ -38,6 +38,10 @@ process.exitCode=failures?1:0
  receive('profiles',profiles)
  receive('hardware',{ram:16000,vram:8192})
  find('#autoPick').onclick()
+ assert.equal(find('#quant').value,'Coder-7B')
+ assert.equal(find('#ctx').value,'8192')
+ find('#projector').checked=true
+ find('#autoPick').onclick()
  assert.equal(find('#quant').value,'Q6_K')
  assert.equal(find('#ctx').value,'16384')
  receive('hardware',{ram:0,vram:0})
