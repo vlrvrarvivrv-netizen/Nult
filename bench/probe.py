@@ -28,13 +28,19 @@ def run(path,vision=False,extra=()):
                 break
             except (OSError,ValueError):time.sleep(.5)
         else:raise TimeoutError()
-        for config in ['bench/base.json','bin/profiles.json']:
+        expression_mode='--expressions' in sys.argv
+        for config in (['bin/profiles.json'] if expression_mode else ['bench/base.json','bin/profiles.json']):
             p=json.loads(Path(config).read_text('utf8'))
             def ask(q):
                 body=payload(dict(group='code',question=q),p,114)
                 body['max_tokens']=48
                 return request(port,key,body)
             ask('Напиши ОК')
+            if expression_mode:
+                from expressions import check
+                marks,rows=check(ask)
+                print('EXPRESSION',path,marks,sum(marks),'of 8','median_ms',round(statistics.median(r['ttft_ms'] for r in rows)),'tps',statistics.median(r['tokens_s'] or 0 for r in rows))
+                continue
             rows=[ask(q) for q,_ in tasks]
             hits=sum(r['answer'].strip()==a for r,(_,a) in zip(rows,tasks))
             rates=[r['tokens_s'] for r in rows if r['tokens_s']]
