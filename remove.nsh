@@ -29,3 +29,5 @@ Delete "$INSTDIR\llama.dll"
 Delete "$INSTDIR\mtmd.dll"
 Delete "$INSTDIR\nult.norm"
 Delete "$INSTDIR\ui.html"
+
+Delete "$INSTDIR\profiles.json"

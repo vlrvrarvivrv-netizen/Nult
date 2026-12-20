@@ -31,7 +31,7 @@ Copy-Item "$($engine.DirectoryName)\*.dll",$engine.FullName -Destination bin -Fo
 Expand-Archive web.zip -DestinationPath web -Force
 Copy-Item web\build\native\x64\WebView2Loader.dll,web\lib\net462\Microsoft.Web.WebView2.Core.dll,web\lib\net462\Microsoft.Web.WebView2.WinForms.dll -Destination bin -Force
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-& $csc /nologo /codepage:65001 /target:winexe /platform:x64 /win32icon:nult.ico /out:bin\Nult.exe /r:bin\Microsoft.Web.WebView2.Core.dll /r:bin\Microsoft.Web.WebView2.WinForms.dll /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll Nult.cs ChatStorage.cs
+& $csc /nologo /codepage:65001 /target:winexe /platform:x64 /win32icon:nult.ico /out:bin\Nult.exe /r:bin\Microsoft.Web.WebView2.Core.dll /r:bin\Microsoft.Web.WebView2.WinForms.dll /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:Microsoft.VisualBasic.dll Nult.cs Chat.cs ChatStorage.cs Settings.cs Engine.cs Downloader.cs
 if ($LASTEXITCODE) {throw 'C# compilation failed'}
 $nsis = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'NSIS\makensis.exe'
 & $nsis /INPUTCHARSET UTF8 glow.nsi

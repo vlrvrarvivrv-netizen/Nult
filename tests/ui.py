@@ -20,7 +20,7 @@ with sync_playwright() as p:
  t.set_input_files('#pick',dict(name="screen.png",mimeType="image/png",buffer=t.screenshot()))
  t.wait_for_selector('#thumb')
  t.click('#send')
- assert t.evaluate("last.image.startsWith('data:image/jpeg;base64,') && sent.at(-2).text==='0.4' && sent.at(-2).history==='0.9'")
+ assert t.evaluate("last.image.startsWith('data:image/jpeg;base64,') && sent.at(-2).text==='0.45' && sent.at(-2).history==='0.8'")
  t.evaluate("receive('done','OK');receive('mode',{ready:true,busy:false,text:'OK'})")
  assert 'base64' not in t.evaluate('last.text')
  t.fill('#q','Тест');t.click('#send');assert t.evaluate('last.image')==''
