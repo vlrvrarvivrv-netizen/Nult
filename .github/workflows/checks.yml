@@ -1,0 +1,43 @@
+name: Desktop checks
+on:
+  pull_request:
+  push:
+    branches: [stage2-desktop]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Fetch tested revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $format=if ($env:GITHUB_SHA.Length -eq 64) {'sha256'} else {'sha1'}
+          git init --object-format=$format .
+          git remote add origin "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY.git"
+          $env:GIT_CONFIG_COUNT='1'
+          $env:GIT_CONFIG_KEY_0="http.$env:GITHUB_SERVER_URL/.extraheader"
+          $env:GIT_CONFIG_VALUE_0='AUTHORIZATION: basic '+[Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$env:GH_TOKEN"))
+          git fetch --depth=1 origin $env:GITHUB_REF
+          if ($LASTEXITCODE) {throw 'Fetch failed'}
+          git checkout --detach FETCH_HEAD
+          if ((git rev-parse HEAD) -ne $env:GITHUB_SHA) {throw 'Revision changed'}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python bench/test_measure.py
+      - run: python tests/pack_invalid.py
+      - run: node tests/history.js
+      - name: Compile desktop and test chat backups
+        shell: powershell
+        run: |
+          .\build.ps1 -CompileOnly
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /out:StorageTest.exe ChatStorage.cs tests/StorageTest.cs
+          if ($LASTEXITCODE) {throw 'Storage test compilation failed'}
+          .\StorageTest.exe
+      - run: python -m pip install playwright
+      - run: python -m playwright install chromium
+      - run: python tests/ui.py
