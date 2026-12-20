@@ -29,13 +29,14 @@ jobs:
         with:
           python-version: '3.12'
       - run: python bench/test_measure.py
+      - run: python bench/test_duel.py
       - run: python tests/pack_invalid.py
       - run: node tests/history.js
       - name: Compile desktop and test chat backups
         shell: powershell
         run: |
           .\build.ps1 -CompileOnly
-          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /out:StorageTest.exe ChatStorage.cs tests/StorageTest.cs
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /out:StorageTest.exe ChatStorage.cs .\tests\StorageTest.cs
           if ($LASTEXITCODE) {throw 'Storage test compilation failed'}
           .\StorageTest.exe
       - run: python -m pip install playwright
