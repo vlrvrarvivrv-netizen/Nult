@@ -9,10 +9,11 @@ class Offline : Form {
     ProgressBar bar = new ProgressBar {Dock=DockStyle.Bottom, Maximum=1000};
     Label note = new Label {Dock=DockStyle.Fill,Text="Проверка файлов Nult…"};
     string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NultData");
-    string[] names={"nult-core-v2.gguf","nult-vision-f16.gguf","Install.exe"};
+    static bool Compact {get{return Bundle.Sizes.Length==2;}}
+    string[] names=Compact?new[]{"nult-core-IQ3_XS.gguf","Install.exe"}:new[]{"nult-core-v2.gguf","nult-vision-f16.gguf","Install.exe"};
     long total,done;
     Offline(){
-        Text="Nult Core 2.0 · Автономная установка";
+        Text="Nult Core 2.1 · Автономная установка";
         Width=470;Height=130;StartPosition=FormStartPosition.CenterScreen;
         ControlBox=false;FormBorderStyle=FormBorderStyle.FixedDialog;
         Padding=new Padding(16);Controls.Add(note);Controls.Add(bar);
@@ -23,12 +24,12 @@ class Offline : Form {
                 Directory.CreateDirectory(folder);
                 await Task.Run(()=>Extract(work));
                 Hide();
-                using(var process=Process.Start(new ProcessStartInfo(Path.Combine(work,names[2])){UseShellExecute=false,WorkingDirectory=work})){
+                using(var process=Process.Start(new ProcessStartInfo(Path.Combine(work,names[names.Length-1])){UseShellExecute=false,WorkingDirectory=work})){
                     await Task.Run(()=>process.WaitForExit());
                     Environment.ExitCode=process.ExitCode;
                 }
             }catch(Exception ex){Environment.ExitCode=1;MessageBox.Show(ex.Message,"Nult");}
-            finally{try{File.Delete(Path.Combine(work,names[2]));Directory.Delete(work);}catch(IOException){}Close();}
+            finally{try{File.Delete(Path.Combine(work,names[names.Length-1]));Directory.Delete(work);}catch(IOException){}Close();}
         };
     }
     void Extract(string work){
@@ -37,8 +38,8 @@ class Offline : Form {
             if(src.Length<=total)throw new InvalidDataException("Неполный установщик");
             src.Position=src.Length-total;
             byte[] buf=new byte[1048576];
-            for(int i=0;i<3;i++){
-                string target=Path.Combine(i==2?work:folder,names[i]);
+            for(int i=0;i<names.Length;i++){
+                string target=Path.Combine(i==names.Length-1?work:folder,names[i]);
                 string part=target+"."+Guid.NewGuid().ToString("N")+".tmp";
                 try{
                     using(var sha=SHA256.Create()){
@@ -63,7 +64,7 @@ class Offline : Form {
     }
     [STAThread] static void Main(){
         Application.EnableVisualStyles();
-        if(MessageBox.Show("Распаковать Nult Core и Vision в локальную папку NultData и запустить мастер установки? Закройте Nult и освободите 6 ГБ. Существующие файлы модели v2 будут заменены.","Nult 2.0",MessageBoxButtons.YesNo)==DialogResult.Yes)
+        if(MessageBox.Show((Compact?"Установить Nult 4B IQ3_XS? Vision скачивается отдельно.":"Установить Nult 4B Q4 и Vision?")+" Закройте Nult и освободите 6 ГБ. Существующие одноимённые веса будут заменены.","Nult 2.1",MessageBoxButtons.YesNo)==DialogResult.Yes)
             Application.Run(new Offline());
     }
 }

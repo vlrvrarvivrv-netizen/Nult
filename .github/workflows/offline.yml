@@ -1,66 +1,65 @@
-name: Nult offline Windows release
+name: Nult 2.1 Windows installers
 on:
-  workflow_dispatch:
   push:
-    branches: [main]
-    paths: ['.github/workflows/offline.yml', 'glow.nsi', 'pack.py', 'build.ps1']
+    branches: [stage2-desktop]
+    paths: ['.github/workflows/offline.yml']
+  workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
-  release:
+  setup:
     runs-on: windows-2022
-    timeout-minutes: 60
+    timeout-minutes: 45
+    permissions:
+      contents: write
     steps:
-      - name: Fetch exact SHA-256 revision
+      - name: Fetch tested revision
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git init --object-format=sha256 .
+          $format=if ($env:GITHUB_SHA.Length -eq 64) {'sha256'} else {'sha1'}
+          git init --object-format=$format .
           git remote add origin "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY.git"
           $env:GIT_CONFIG_COUNT='1'
-          $env:GIT_CONFIG_KEY_0='http.https://github.com/.extraheader'
+          $env:GIT_CONFIG_KEY_0="http.$env:GITHUB_SERVER_URL/.extraheader"
           $env:GIT_CONFIG_VALUE_0='AUTHORIZATION: basic '+[Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$env:GH_TOKEN"))
-          git fetch --depth=1 origin refs/heads/main
+          git fetch --depth=1 origin $env:GITHUB_REF
           if ($LASTEXITCODE) {throw 'Fetch failed'}
           git checkout --detach FETCH_HEAD
           if ((git rev-parse HEAD) -ne $env:GITHUB_SHA) {throw 'Revision changed'}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Compile and verify offline installer
+      - run: python tests/pack_invalid.py
+      - run: python bench/test_measure.py
+      - run: node tests/history.js
+      - name: Compile and validate the single-file installer
         shell: powershell
         run: |
           if (!(Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
-          .\build.ps1
-      - name: Split for GitHub Releases
-        shell: python
-        run: |
-          from pathlib import Path
-          import hashlib
-          exe=Path("Nult-Core-2.0-Offline.exe")
-          assert 1900000000 < exe.stat().st_size < 3800000000
-          with exe.open("rb") as f:
-              for name in ["Nult.001","Nult.002"]:
-                  with open(name,"wb") as part:
-                      for _ in range(190):
-                          chunk=f.read(10000000)
-                          if not chunk:break
-                          part.write(chunk)
-              assert not f.read(1)
-          with exe.open("rb") as f:
-              digest=hashlib.file_digest(f,"sha256").hexdigest()
-          Path("Join.cmd").write_text("""@echo off
-          cd /d "%~dp0"
-          if exist Nult-Core-2.0-Offline.exe exit /b 1
-          copy /b Nult.001+Nult.002 Nult-Core-2.0-Offline.exe
-          if errorlevel 1 exit /b 1
-          powershell.exe -NoProfile -Command "if ((Get-FileHash './Nult-Core-2.0-Offline.exe').Hash -ne 'HASH') {exit 1}"
-          if errorlevel 1 (echo Invalid file. Do not run.) else (echo Verified. Run Nult-Core-2.0-Offline.exe)
-          pause
-          """.replace("HASH",digest))
-          Path("SHA256.txt").write_text(digest+"  "+exe.name)
-      - name: Publish verified files
+          .\build.ps1 -Compact
+          $exe=Get-Item Nult-2.1-Setup.exe
+          if ($exe.Length -lt 1800000000 -or $exe.Length -ge 2147483648) { throw "Invalid compact length" }
+          if ((Get-FileHash $exe.FullName).Hash -ne (Get-Content Nult-2.1-Setup.sha256).Split(' ')[0]) { throw "Installer mismatch" }
+          python bench/probe.py payload/nult-core-IQ3_XS.gguf
+      - name: Publish one installer with digest in notes
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v2.0.0-offline Nult.001 Nult.002 Join.cmd SHA256.txt --target (git rev-parse HEAD) --title "Nult Core 2.0 Offline x64" --notes "Скачайте Nult.001, Nult.002 и Join.cmd в одну папку. Запустите Join.cmd и после проверки откройте EXE. Установщик не подписан. Требуется Windows x64 с .NET Framework 4.8." --prerelease
+          $ErrorActionPreference='Stop'
+          $name='Nult-2.1-Setup.exe'
+          $sha=(Get-FileHash $name).Hash
+          $notes=@"
+          Nult 2.1 · Windows x64. Один установщик со встроенной Huihui Qwen3-VL 4B IQ3_XS. Закройте Nult перед установкой. Для текстового чата дополнительные веса не требуются. Для скриншотов включите Vision в настройках (836 МБ). Модели Coder 7B и 14B скачиваются по выбору. Новые профили, проверка кода, ветки чатов, тест скорости, светлая тема.
+
+          Установщик без цифровой подписи. SHA-256 — $sha
+
+          Проверка в PowerShell — Get-FileHash .\Nult-2.1-Setup.exe -Algorithm SHA256
+          "@
+          $notes | Set-Content -Encoding utf8 release-notes.md
+          gh release create v2.1.0 $name --target $env:GITHUB_SHA --title "Nult 2.1 · Windows x64 · 4B" --notes-file release-notes.md
+          if ($LASTEXITCODE) { throw 'Release failed' }
+          $r=gh release view v2.1.0 --json assets,url | ConvertFrom-Json
+          if ($r.assets.Count -ne 1 -or $r.assets[0].name -ne $name -or $r.assets[0].size -ne (Get-Item $name).Length) { throw 'Unexpected release asset' }
+          if ($r.assets[0].digest -and $r.assets[0].digest -ne "sha256:$sha") {throw 'Remote checksum mismatch'}
+          Write-Host "RELEASE $($r.url) $($r.assets[0].url) $sha $($r.assets[0].size)"

@@ -1,4 +1,4 @@
-param([switch]$CompileOnly)
+param([switch]$CompileOnly,[switch]$Compact)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -21,8 +21,12 @@ $release=@{tag_name='b13525'}
 $archive='llama-b13525-bin-win-vulkan-x64.zip'
 Get-NultDependency "https://github.com/ggml-org/llama.cpp/releases/download/b13525/$archive" $archive 9329b384c20ee3f1ca38d7e7fef63ea0da37105cc6bbf2539d62e9001e9b4750
 New-Item -ItemType Directory -Force payload | Out-Null
+if ($Compact) {
+    Get-NultDependency 'https://huggingface.co/noctrex/Huihui-Qwen3-VL-4B-Instruct-abliterated-GGUF/resolve/main/Huihui-Qwen3-VL-4B-Instruct-abliterated-IQ3_XS.gguf' payload\nult-core-IQ3_XS.gguf 07e7d4e3cccc53cd4d407e0fa836162e35f4f234727097f75ea28664304b621e
+} else {
 Get-NultDependency 'https://huggingface.co/noctrex/Huihui-Qwen3-VL-4B-Instruct-abliterated-GGUF/resolve/main/Huihui-Qwen3-VL-4B-Instruct-abliterated-Q4_K_M.gguf' payload\nult-core-v2.gguf 9789bbc02e77bf3b9cfe7b54a6b212a1e8904ffc77df61243353a05fcb203167
 Get-NultDependency 'https://huggingface.co/noctrex/Huihui-Qwen3-VL-4B-Instruct-abliterated-GGUF/resolve/main/mmproj-F16.gguf' payload\nult-vision-f16.gguf 3aedbce332390ff9c4bac496d76490d8c27e4c86b57bed9039d584853a7bfa78
+}
 Get-NultDependency 'https://aka.ms/vs/17/release/vc_redist.x64.exe' payload\vc.exe ''
 Get-NultDependency 'https://go.microsoft.com/fwlink/p/?LinkId=2124701' payload\edge.exe ''
 $dir=Join-Path $PSScriptRoot $release.tag_name
@@ -41,5 +45,5 @@ $nsis = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'NSIS\makens
 & $nsis /INPUTCHARSET UTF8 glow.nsi
 if ($LASTEXITCODE) {throw 'NSIS compilation failed'}
 
-& python pack.py $csc
+if ($Compact) { & python pack.py $csc --compact } else { & python pack.py $csc }
 if ($LASTEXITCODE) {throw 'Offline packaging failed'}

@@ -8,7 +8,7 @@ InstallDir "$LOCALAPPDATA\Programs\Nult"
 RequestExecutionLevel user
 SetCompress off
 !define MUI_WELCOMEPAGE_TITLE "Установка Nult"
-!define MUI_WELCOMEPAGE_TEXT "Локальный чат для Windows x64 с моделью Nult Core 4B и Vision. Для личных исследований.$\r$\n$\r$\nЗакройте Nult перед обновлением. В комплект входят веса, модуль Vision, WebView2 и Visual C++."
+!define MUI_WELCOMEPAGE_TEXT "Локальный чат для Windows x64 с моделью Nult Core 4B и поддержкой Vision.$\r$\n$\r$\nЗакройте Nult перед обновлением. В компактной сборке Vision загружается отдельно."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "bin\Notice.txt"
 !insertmacro MUI_PAGE_INSTFILES

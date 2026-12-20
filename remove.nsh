@@ -31,3 +31,4 @@ Delete "$INSTDIR\nult.norm"
 Delete "$INSTDIR\ui.html"
 
 Delete "$INSTDIR\profiles.json"
+Delete "$INSTDIR\LICENSE-Apache-2.0.txt"
