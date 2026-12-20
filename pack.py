@@ -4,7 +4,8 @@ files=list(map(Path,['payload/nult-core-v2.gguf','payload/nult-vision-f16.gguf',
 def digest(p):
  with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
 hashes=list(map(digest,files))
-assert hashes[:2]==['9789bbc02e77bf3b9cfe7b54a6b212a1e8904ffc77df61243353a05fcb203167','3aedbce332390ff9c4bac496d76490d8c27e4c86b57bed9039d584853a7bfa78']
+if hashes[:2]!=['9789bbc02e77bf3b9cfe7b54a6b212a1e8904ffc77df61243353a05fcb203167','3aedbce332390ff9c4bac496d76490d8c27e4c86b57bed9039d584853a7bfa78']:
+ raise ValueError('SHA-256 mismatch: model or projector')
 Path('Bundle.cs').write_text('static class Bundle {public static readonly long[] Sizes={'+','.join(str(p.stat().st_size)+'L' for p in files)+'};public static readonly string[] Hashes={"'+'","'.join(hashes)+'"};}')
 if sys.platform=='win32':
  subprocess.run([sys.argv[1],'/codepage:65001','/platform:x64','/target:winexe','/win32icon:nult.ico','/out:Stub.exe','/r:System.Windows.Forms.dll','/r:System.Drawing.dll','Offline.cs','Bundle.cs'],check=True)
@@ -18,7 +19,9 @@ with out.open('rb') as f:
  for p,h in zip(files,hashes):
   sha=hashlib.sha256();left=p.stat().st_size
   while left:
-   b=f.read(min(left,2**20));assert b;sha.update(b);left-=len(b)
-  assert sha.hexdigest()==h
- assert not f.read(1)
+   b=f.read(min(left,2**20))
+   if not b:raise EOFError(str(p))
+   sha.update(b);left-=len(b)
+  if sha.hexdigest()!=h:raise ValueError('SHA-256 mismatch: '+str(p))
+ if f.read(1):raise ValueError('Unexpected trailing data')
 print(out.stat().st_size,digest(out))
