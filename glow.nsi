@@ -6,10 +6,9 @@ Name "Nult"
 OutFile "Nult-Inner.exe"
 InstallDir "$LOCALAPPDATA\Programs\Nult"
 RequestExecutionLevel user
-SetCompressor /SOLID lzma
-SetCompressorDictSize 32
+SetCompress off
 !define MUI_WELCOMEPAGE_TITLE "Установка Nult"
-!define MUI_WELCOMEPAGE_TEXT "Локальный чат для Windows x64 с моделью Nult Core 4B и поддержкой Vision.$\r$\n$\r$\nЗакройте Nult перед обновлением. В компактной сборке Vision загружается отдельно."
+!define MUI_WELCOMEPAGE_TEXT "Локальный чат для Windows x64 с моделью Nult Core 4B и поддержкой Vision.$\r$\n$\r$\nЗакройте Nult перед обновлением. В компактной сборке для Vision и отсутствующего WebView2 нужен интернет."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "bin\Notice.txt"
 !insertmacro MUI_PAGE_INSTFILES
@@ -40,7 +39,11 @@ donevc:
 IfFileExists "$PROGRAMFILES32\Microsoft\EdgeWebView\Application\*.*" webdone
 IfFileExists "$LOCALAPPDATA\Microsoft\EdgeWebView\Application\*.*" webdone
 InitPluginsDir
+!ifdef COMPACT
+File /oname=$PLUGINSDIR\edge.exe payload\bootstrap.exe
+!else
 File /oname=$PLUGINSDIR\edge.exe payload\edge.exe
+!endif
 ExecWait '"$PLUGINSDIR\edge.exe" /silent /install' $0
 IfErrors failed
 StrCmp $0 0 webdone

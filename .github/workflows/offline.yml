@@ -23,7 +23,7 @@ jobs:
           $env:GIT_CONFIG_COUNT='1'
           $env:GIT_CONFIG_KEY_0="http.$env:GITHUB_SERVER_URL/.extraheader"
           $env:GIT_CONFIG_VALUE_0='AUTHORIZATION: basic '+[Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$env:GH_TOKEN"))
-          git fetch --depth=1 origin $env:GITHUB_REF
+          git fetch --depth=1 origin $env:GITHUB_SHA
           if ($LASTEXITCODE) {throw 'Fetch failed'}
           git checkout --detach FETCH_HEAD
           if ((git rev-parse HEAD) -ne $env:GITHUB_SHA) {throw 'Revision changed'}
@@ -33,7 +33,7 @@ jobs:
       - run: python tests/pack_invalid.py
       - run: python bench/test_measure.py
       - run: node tests/history.js
-      - name: Compress runtime and verify single-file installer
+      - name: Verify compact setup with signed WebView2 bootstrapper
         shell: powershell
         run: |
           if (!(Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
@@ -50,7 +50,7 @@ jobs:
           $name='Nult-2.1-Setup.exe'
           $sha=(Get-FileHash $name).Hash
           $notes=@"
-          Nult 2.1 · Windows x64. Один установщик со встроенной Huihui Qwen3-VL 4B IQ3_XS. Закройте Nult перед установкой. Для текстового чата дополнительные веса не требуются. Для скриншотов включите Vision в настройках (836 МБ). Модели Coder 7B и 14B скачиваются по выбору. Новые профили, проверка кода, ветки чатов, тест скорости, светлая тема.
+          Nult 2.1 · Windows x64. Один установщик со встроенной Huihui Qwen3-VL 4B IQ3_XS. Закройте Nult перед установкой. Для текстового чата дополнительные веса не требуются. При отсутствии WebView2 установщик Microsoft скачает его из интернета. Для скриншотов включите Vision в настройках (836 МБ). Модели Coder 7B и 14B скачиваются по выбору. Новые профили, проверка кода, ветки чатов, тест скорости, светлая тема.
 
           Установщик без цифровой подписи. SHA-256 — $sha
 

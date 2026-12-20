@@ -28,7 +28,12 @@ Get-NultDependency 'https://huggingface.co/noctrex/Huihui-Qwen3-VL-4B-Instruct-a
 Get-NultDependency 'https://huggingface.co/noctrex/Huihui-Qwen3-VL-4B-Instruct-abliterated-GGUF/resolve/main/mmproj-F16.gguf' payload\nult-vision-f16.gguf 3aedbce332390ff9c4bac496d76490d8c27e4c86b57bed9039d584853a7bfa78
 }
 Get-NultDependency 'https://aka.ms/vs/17/release/vc_redist.x64.exe' payload\vc.exe ''
-Get-NultDependency 'https://go.microsoft.com/fwlink/p/?LinkId=2124701' payload\edge.exe ''
+if ($Compact) {
+    Get-NultDependency 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' payload\bootstrap.exe ''
+    if ((Get-Item payload\bootstrap.exe).Length -gt 10000000) { throw 'Unexpected WebView2 bootstrapper' }
+} else {
+    Get-NultDependency 'https://go.microsoft.com/fwlink/p/?LinkId=2124701' payload\edge.exe ''
+}
 $dir=Join-Path $PSScriptRoot $release.tag_name
 Expand-Archive $archive -DestinationPath $dir -Force
 $engine=Get-ChildItem $dir -Filter llama-server.exe -Recurse | Select-Object -First 1
@@ -42,7 +47,7 @@ $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 if ($LASTEXITCODE) {throw 'C# compilation failed'}
 if ($CompileOnly) { return }
 $nsis = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'NSIS\makensis.exe'
-& $nsis /INPUTCHARSET UTF8 glow.nsi
+if ($Compact) { & $nsis /INPUTCHARSET UTF8 /DCOMPACT glow.nsi } else { & $nsis /INPUTCHARSET UTF8 glow.nsi }
 if ($LASTEXITCODE) {throw 'NSIS compilation failed'}
 
 if ($Compact) { & python pack.py $csc --compact } else { & python pack.py $csc }

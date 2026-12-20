@@ -13,7 +13,7 @@ class Offline : Form {
     string[] names=Compact?new[]{"nult-core-IQ3_XS.gguf","Install.exe"}:new[]{"nult-core-v2.gguf","nult-vision-f16.gguf","Install.exe"};
     long total,done;
     Offline(){
-        Text="Nult Core 2.1 · Автономная установка";
+        Text="Nult Core 2.1 · Установка";
         Width=470;Height=130;StartPosition=FormStartPosition.CenterScreen;
         ControlBox=false;FormBorderStyle=FormBorderStyle.FixedDialog;
         Padding=new Padding(16);Controls.Add(note);Controls.Add(bar);
@@ -64,7 +64,7 @@ class Offline : Form {
     }
     [STAThread] static void Main(){
         Application.EnableVisualStyles();
-        if(MessageBox.Show((Compact?"Установить Nult 4B IQ3_XS? Vision скачивается отдельно.":"Установить Nult 4B Q4 и Vision?")+" Закройте Nult и освободите 6 ГБ. Существующие одноимённые веса будут заменены.","Nult 2.1",MessageBoxButtons.YesNo)==DialogResult.Yes)
+        if(MessageBox.Show((Compact?"Установить Nult 4B IQ3_XS? Vision и отсутствующий WebView2 скачиваются отдельно.":"Установить Nult 4B Q4 и Vision?")+" Закройте Nult и освободите 6 ГБ. Существующие одноимённые веса будут заменены.","Nult 2.1",MessageBoxButtons.YesNo)==DialogResult.Yes)
             Application.Run(new Offline());
     }
 }
